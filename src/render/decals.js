@@ -38,7 +38,7 @@ export function createDecals(ctx) {
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif(gW<=0.){ material.specularColorBlended*=.12; material.specularF90*=.12; }')
       .replace('#include <normal_fragment_maps>', `
         if(gW>.0){ vec3 dpx=dFdx(-vViewPosition),dpy=dFdy(-vViewPosition); float hs=smoothstep(0.,.35,gH)*.014; vec3 r1=cross(dpy,normal),r2=cross(normal,dpx); float det=dot(dpx,r1);
-          vec3 gr=sign(det)*(dFdx(hs)*r1+dFdy(hs)*r2); normal=normalize(abs(det)*normal-gr*gW); }`);
+          vec3 gr=sign(det)*(dFdx(hs)*r1+dFdy(hs)*r2); normal=normalize(max(abs(det),1e-9)*normal-gr*gW); }`);
   };
   function alloc(n) {
     if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); }

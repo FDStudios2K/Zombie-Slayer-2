@@ -38,7 +38,8 @@ export function slider({ min = 0, max = 1, step = .01, value, label, fmt = v => 
   const show = () => { const p = (v - min) / (max - min); tr.style.setProperty('--p', p); tr.style.setProperty('--m', mid === undefined ? 0 : (mid - min) / (max - min)); out.textContent = fmt(v); tr.setAttribute('aria-valuenow', +v.toFixed(3)); tr.setAttribute('aria-valuetext', fmt(v)); };
   const set = (n, fire = true) => { n = clamp(Math.round((n - min) / step) * step + min, min, max); if (Math.abs(n - v) < 1e-9) return; v = n; show(); fire && on && on(v); };
   const at = e => { const r = tr.getBoundingClientRect(); set(min + clamp((e.clientX - r.left - 9) / (r.width - 18), 0, 1) * (max - min)); };
-  tr.addEventListener('pointerdown', e => { e.preventDefault(); try { tr.setPointerCapture(e.pointerId); } catch { /* */ } at(e); tr.onpointermove = at; });
+  // Finger: erst nach waagerechter Bewegung oder beim Antippen stellen, damit senkrechtes Wischen die Seite scrollt, ohne den Wert zu verstellen
+  tr.addEventListener('pointerdown', e => { const x0 = e.clientX, touch = e.pointerType === 'touch'; if (!touch) e.preventDefault(); try { tr.setPointerCapture(e.pointerId); } catch { /* */ } let go = !touch; if (go) at(e); tr.onpointermove = m => { if (go || (go = Math.abs(m.clientX - x0) > 5)) at(m); }; tr.onpointerup = u => { if (!go) at(u); }; });
   const end = () => { if (tr.onpointermove) { tr.onpointermove = null; done && done(v); } };
   tr.addEventListener('pointerup', end); tr.addEventListener('pointercancel', end);
   tr.addEventListener('keydown', e => { const k = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (k) { e.preventDefault(); set(v + k * Math.max(step, (max - min) / 20)); done && done(v); } });

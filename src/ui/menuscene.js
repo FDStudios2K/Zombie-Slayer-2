@@ -72,14 +72,14 @@ export function createMenuScene(G) {
   // Lichtkegel + Staub
   const cone = new THREE.Mesh(new THREE.CylinderGeometry(.12, 1.7, 4.4, 40, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec3 n;varying vec3 v;varying float y;void main(){y=uv.y;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}',
-    fragmentShader: 'varying vec3 n;varying vec3 v;varying float y;void main(){float f=pow(abs(dot(normalize(n),normalize(v))),2.4);gl_FragColor=vec4(vec3(1.,.86,.66)*f*pow(y,1.6)*.085,1.);}' }));
+    fragmentShader: 'varying vec3 n;varying vec3 v;varying float y;void main(){float f=pow(abs(dot(normalize(n),normalize(v))),2.4);gl_FragColor=vec4(vec3(1.,.86,.66)*f*pow(max(y,0.),1.6)*.085,1.);}' }));
   cone.position.set(-1.25, 2.1, 1.75); cone.lookAt(-2.3, 3.9, 3.1); cone.rotateX(Math.PI / 2); scene.add(cone);
   const N = 130, dp = new Float32Array(N * 3); for (let i = 0; i < N; i++) { dp[i * 3] = (R() - .5) * 6; dp[i * 3 + 1] = R() * 3.2; dp[i * 3 + 2] = (R() - .5) * 5; }
-  const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3)); const dust = new THREE.Points(dg, new THREE.PointsMaterial({ color: '#cfc3a5', size: .012, transparent: true, opacity: .5, depthWrite: false })); scene.add(dust);
+  const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3)); const dust = new THREE.Points(dg, new THREE.PointsMaterial({ map: tex(noiseCanvas(32, 32, g => { const q = g.createRadialGradient(16, 16, 0, 16, 16, 16); q.addColorStop(0, '#fff'); q.addColorStop(.4, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 32, 32); })), color: '#cfc3a5', size: .02, transparent: true, opacity: .5, depthWrite: false })); scene.add(dust);
 
   // Vorschau Taschenlampe und Laser (nur Rubrik "Licht"); Lichtanzahl bleibt gleich
   const rig = new THREE.Group(); scene.add(rig); const beam = new THREE.SpotLight('#fff1d6', 0, 9, .3, .6, 1.6); beam.position.set(.14, 1.36, .28); beam.target.position.set(.14, 1.0, 3); rig.add(beam, beam.target);
-  const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color() } }, vertexShader: 'varying float y;varying vec3 n;varying vec3 v;void main(){y=uv.y;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform vec3 c;varying float y;varying vec3 n;varying vec3 v;void main(){float f=pow(abs(dot(normalize(n),normalize(v))),1.6);gl_FragColor=vec4(c*f*y*y*.5,1.);}' });
+  const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color() } }, vertexShader: 'varying float y;varying vec3 n;varying vec3 v;void main(){y=uv.y;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform vec3 c;varying float y;varying vec3 n;varying vec3 v;void main(){float f=pow(abs(dot(normalize(n),normalize(v))),2.2);gl_FragColor=vec4(c*f*y*y*.11,1.);}' });
   const bc = new THREE.Mesh(new THREE.CylinderGeometry(.03, .62, 2.6, 32, 1, true).translate(0, -1.3, 0).rotateX(-Math.PI / 2 + .13), bm); bc.position.copy(beam.position);
   const lens = new THREE.Mesh(new THREE.SphereGeometry(.024, 12, 8), new THREE.MeshBasicMaterial()); lens.position.copy(beam.position); const las = new THREE.Mesh(new THREE.CylinderGeometry(.0035, .0035, 5, 6).rotateX(Math.PI / 2).translate(-.05, 1.3, 2.75), new THREE.MeshBasicMaterial({ transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false })); const rigV = [bc, lens, las]; rig.add(...rigV); let lampOn = false; for (const o of rigV) o.visible = false;
 
@@ -134,7 +134,7 @@ export function createMenuScene(G) {
     update(dt) {
       t += dt; const k = 1 - Math.exp(-dt * 6); cur.h += (tgt.h - cur.h) * k; cur.dist += (tgt.dist * zoom - cur.dist) * k; frame += (frameT - frame) * k;
       if (Math.abs(vy) > .01) { yawT += vy * dt; vy *= Math.exp(-dt * 4); } yaw += (yawT - yaw) * (1 - Math.exp(-dt * 7)); spin.rotation.y = rig.rotation.y = yaw;
-      const H = cfg ? CHARACTERS[cfg.char].height * cfg.body.height : 1.8, y = cur.h * H, w = innerWidth, h = innerHeight, asp = w / h;
+      const H = cfg ? CHARACTERS[cfg.char].height * cfg.body.height : 1.8, y = cur.h * H, { w, h } = G.view, asp = w / h;
       if (camera.aspect !== asp) camera.aspect = asp; const br = Math.sin(t * .6) * .008; camera.position.set(Math.sin(t * .17) * .05, y + .16 + cur.dist * .035 + br, cur.dist); V.set(0, y, 0); camera.lookAt(V);
       camera.setViewOffset(w, h, -frame * w, -h * .062, w, h); camera.updateProjectionMatrix();
       const fl = Math.sin(t * 13) + Math.sin(t * 7.3) > 1.72 ? .35 : 1; wl.intensity = 22 * fl; lampM.color.setRGB(1 * fl, .8 * fl, .52 * fl); rl.intensity = 1.2 + Math.sin(t * 2.4) * 1; redM.color.setRGB(.35 + .5 * (.5 + Math.sin(t * 2.4) * .5), .09, .05);

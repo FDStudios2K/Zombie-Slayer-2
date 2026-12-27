@@ -8,7 +8,7 @@ Rundenbasierter 3D-Zombie-Shooter von schräg oben in einem verlassenen Atomkraf
 - **iPhone und iPad:** Seite in Safari öffnen, „Teilen“ antippen, dann „Zum Home-Bildschirm“. Über das Symbol startet das Spiel im Vollbild.
 - **PC (Chrome, Edge):** in der Adressleiste auf das Installieren-Symbol klicken.
 
-Beim ersten Start lädt das Spiel rund 53 MB. Danach startet es auch ohne Netz, und bei Updates werden nur geänderte Dateien geladen. Eine neue Version ist beim übernächsten Start aktiv.
+Beim ersten Start lädt das Spiel rund 53 MB. Danach startet es auch ohne Netz, und bei Updates werden nur geänderte Dateien geladen. Eine neue Version wird nach dem Öffnen im Hintergrund geladen und ist beim nächsten Start aktiv (Hinweis „Neue Version ist aktiv“).
 
 ## Spielstand
 Der Spielstand liegt im jeweiligen Gerät. Die App auf dem Home-Bildschirm und Safari haben getrennte Stände. Übertragen: Einstellungen, „Spielstand“, „Exportieren“, den Text auf dem anderen Gerät einfügen und „Importieren“ antippen.

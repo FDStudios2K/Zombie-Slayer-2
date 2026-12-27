@@ -7,17 +7,21 @@ export const LIMB_BONES = { head: ['neck', 'head'], armL: ['upperArmL', 'lowerAr
 
 // Waffenhaltung: Lage des rechten Griffs, bezogen auf Schulterhoehe/-mitte, Einheit = Armlaenge; x links, y oben, z vorn. low = gesenkt (Laufen, Menue)
 // pitch/yaw/roll in Grad fuer die gesenkte Haltung (nach unten / nach links / Verkanten)
+// turn = Oberkoerper seitlich eindrehen in Grad (linke Schulter vor), [Anschlag, gesenkt]: ohne das reicht der linke Arm nicht an den Vorderschaft
 export const HOLDS = {
-  pistol: { aim: [-.06, -.10, .80], low: [-.10, -.52, .52], pitch: 48, yaw: 16, roll: 0, kick: [.10, 11], elbowR: [-.55, -.8, -.25], elbowL: [.55, -.8, -.25] },
-  rifle: { aim: [-.20, -.22, .40], low: [-.24, -.56, .36], pitch: 36, yaw: 34, roll: 12, kick: [.10, 4], elbowR: [-.75, -.65, -.35], elbowL: [.35, -.9, .05] },
-  heavy: { aim: [-.36, -.74, .30], low: [-.36, -.84, .26], pitch: 20, yaw: 22, roll: 0, kick: [.07, 2], elbowR: [-.7, -.2, -.8], elbowL: [.5, -.6, -.2] },
+  pistol: { aim: [-.06, -.10, .80], low: [-.10, -.50, .62], pitch: 48, yaw: 16, roll: 0, turn: [0, 0], kick: [.10, 11], elbowR: [-.55, -.8, -.25], elbowL: [.55, -.8, -.25] },
+  rifle: { aim: [-.20, -.20, .46], low: [-.20, -.44, .50], pitch: 26, yaw: 40, roll: 8, turn: [34, 30], kick: [.10, 4], elbowR: [-.75, -.65, -.35], elbowL: [.35, -.9, .05] },
+  heavy: { aim: [-.26, -.58, .40], low: [-.26, -.64, .40], pitch: 14, yaw: 26, roll: 0, turn: [38, 36], kick: [.07, 2], elbowR: [-.7, -.2, -.8], elbowL: [.5, -.6, -.2] },
 };
 
-// Menueposen mit Waffe: ueberschreiben die gesenkte Haltung. one = nur rechte Hand, off = Waffe ausblenden, Arme aus dem Clip
+// Menueposen mit Waffe: ueberschreiben die gesenkte Haltung, je Griffart. one = nur rechte Hand, off = Waffe ausblenden, Arme aus dem Clip
 export const POSE_HOLD = {
-  pose_schulter: { low: [-.40, -.16, .50], pitch: -148, yaw: 4, roll: 0, one: true, elbowR: [-.6, -.8, -.3] },
-  pose_sieg: { low: [-.22, .62, .30], pitch: -64, yaw: 12, roll: 0, one: true, elbowR: [-.9, -.2, .1] },
-  pose_gruss: { off: true }, pose_arme: { off: true },
+  pose_menu: { rifle: { low: [-.26, -.60, .50], pitch: -34, yaw: 52, roll: -14, turn: [0, 14] }, heavy: { low: [-.24, -.62, .48], pitch: -8, yaw: 44, turn: [0, 26] } },
+  pose_bereit: { rifle: { low: [-.22, -.40, .54], pitch: 24, yaw: 44, turn: [0, 30] } },
+  pose_schulter: { all: { low: [-.40, -.16, .50], pitch: -148, yaw: 4, roll: 0, turn: [0, 0], one: true, elbowR: [-.6, -.8, -.3] } },
+  pose_sieg: { all: { low: [-.56, .22, .50], pitch: -72, yaw: 10, roll: 0, turn: [0, 0], one: true, elbowR: [-.9, -.2, .1] } },
+  pose_gruss: { off: true },
+  pose_arme: { off: true, wrists: { L: [.10, -.79, .46], R: [-.13, -.83, .46], dirL: [-.86, -.50, .06], dirR: [.80, -.60, .05], backL: [-.05, .22, .97], backR: [.05, .22, .97] } },   // Haende vor dem Koerper verschraenkt: Handgelenke in Armlaengen, Finger- und Handrueckenrichtung
 };
 
 // back = Hoehe von Flaschen/Reiter hinter dem Ruecken in m (Ragdoll liegt darauf); hand = Handlaenge in m bei Ueberlaenge (Finger bleiben ueber dem Boden), quad = Clips auf allen Vieren

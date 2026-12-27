@@ -83,7 +83,7 @@ let lastT = 0, running = false, errors = 0;
 function frame(dt) {
   G.input.update(dt); const s = G.session;
   if (s && !G.ui.menuActive) { if (!s.paused) { s.update(dt); G.level.update(dt); G.crowd.update(dt * s.timeScale); } G.ui.update(dt); if (G.session && !G.ui.menuActive) G.gfx.render(dt); }
-  else { G.ui.update(dt); if (G.ui.menuActive) G.ui.renderMenu(G.gfx.renderer); }
+  else { G.gfx.syncSize(); G.ui.update(dt); if (G.ui.menuActive) G.ui.renderMenu(G.gfx.renderer); }
   G.audio.tick?.(dt); G.input.endFrame();
 }
 function loop(t) {

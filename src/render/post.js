@@ -52,7 +52,7 @@ export function createPost(ctx) {
     #ifdef C_AO
     uniform sampler2D uAO; uniform float uAOk;
     #endif
-    vec3 combine(vec2 u,out float vis){ vec3 c=min(texture2D(uScene,u).rgb,vec3(60.)); float d=texture2D(uDepth,u).r; vis=1.;
+    vec3 combine(vec2 u,out float vis){ vec3 c=texture2D(uScene,u).rgb; if(!(dot(c,vec3(1.))>=0.)) c=vec3(0.); c=min(c,vec3(60.)); float d=texture2D(uDepth,u).r; vis=1.;
       #ifdef C_AO
       float l=dot(c,vec3(.3,.6,.1)); c*=mix(1.,texture2D(uAO,u).r,uAOk*(1.-.45*smoothstep(.15,1.2,l)));
       #endif
@@ -80,7 +80,7 @@ export function createPost(ctx) {
       c*=mix(vec3(.84,.98,1.14),vec3(1.03,1.,.95),smoothstep(.0,.45,l));              // kühle Schatten, neutrale Lichter
       c=aces(c*1.7); c=c*c*(3.-2.*c)*.22+c*.78;
       float dmg=max(uS.x,uS.y); if(dmg>.004){ float e=max(abs(q.x)*2.,abs(q.y)*2.); float pulse=1.+uS.y*.10*sin(uTime*6.); float m=texture2D(uScr,vUv).r; float th=1.-dmg*.80*pulse; float a=smoothstep(th,th+.16,m+e*.22)*smoothstep(.42,.95,e+m*.3); float ln2=dot(c,vec3(.33)); c=mix(c,vec3(.085,.003,.003)*(1.15-m*.95)*(.6+ln2*1.5)+c*vec3(.30,.03,.03)*(1.-m*.6),a*(.80+.15*m)); c=mix(c,c*vec3(1.,.42,.38),dmg*.65*smoothstep(.2,1.1,e)); c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,1.-uS.y*.35); }
-      vec2 gp=vUv*uOut/256.; vec2 jt=fract(vec2(floor(uTime*24.)*.7548,floor(uTime*24.)*.5698)); float g=texture2D(uNoise,gp+jt).b-.5; float gl=dot(c,vec3(.33)); c=pow(c,vec3(1./2.2)); c+=g*uG.z*(.055*(1.-gl)+.018);
+      vec2 gp=vUv*uOut/256.; vec2 jt=fract(vec2(floor(uTime*24.)*.7548,floor(uTime*24.)*.5698)); float g=texture2D(uNoise,gp+jt).b-.5; float gl=dot(c,vec3(.33)); c=pow(max(c,vec3(0.)),vec3(1./2.2)); c+=g*uG.z*(.055*(1.-gl)+.018);
       if(uS.w>.001){ float s=texture2D(uNoise,gp*.73+jt.yx).b; float sp=step(1.-.0022*uS.w-.010*uS.w*uS.w,s); float s2=texture2D(uNoise,gp*.31+jt).b; c+=sp*vec3(.75,.85,.8)+step(1.-.003*uS.w,s2)*.4+g*.16*uS.w; c=mix(c,c*vec3(.92,1.04,.96),uS.w*.6); }
       gl_FragColor=vec4(clamp(c,0.,1.),dot(c,vec3(.299,.587,.114))); }`,
     { ...combU, uBloom: { value: null }, uB0: { value: null }, uNoise: U.uNoise, uScr: { value: ctx.tex.screen }, uG: { value: new THREE.Vector4(.06, 1, 1, 0) }, uS: { value: new THREE.Vector4() }, uT4: { value: new THREE.Vector4() }, uMenu: { value: new THREE.Vector4() }, uTime: U.uTime, uAspect: { value: 1 }, uOut: { value: new THREE.Vector2(1, 1) } });

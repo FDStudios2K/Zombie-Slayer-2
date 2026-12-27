@@ -33,7 +33,7 @@ export function createCamera(ctx) {
       if (free) { cam.updateMatrixWorld(); return; }
       if (menu) { cam.position.copy(menu.pos); cam.fov = menu.fov || 35; look.copy(menu.target); cam.up.set(0, 1, 0); cam.lookAt(look); cam.near = 0.1; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); return; }
       kv.addScaledVector(kick, -260 * dt); kv.multiplyScalar(Math.exp(-20 * dt)); kick.addScaledVector(kv, dt);
-      const a = CAM.pitch * Math.PI / 180, asp = cam.aspect || 1.78; dist = (innerHeight < 520 ? CAM.distPhone : CAM.dist) * zoom * (asp < 1.6 ? Math.min(1.6, 1.6 / asp) : 1);
+      const a = CAM.pitch * Math.PI / 180, asp = cam.aspect || 1.78; dist = (G.view.h < 520 ? CAM.distPhone : CAM.dist) * zoom * (asp < 1.6 ? Math.min(1.6, 1.6 / asp) : 1);
       look.copy(pos).add(lead).add(kick); const s = trauma * trauma, nx = noise(time, 0) * s, ny = noise(time, 11) * s, nr = noise(time, 23) * s; look.x += nx * 0.42; look.z += ny * 0.42;
       cam.near = 1; cam.fov = CAM.fov + kick.length() * 0.8; cam.position.set(look.x, look.y + Math.sin(a) * dist + ny * 0.25, look.z + Math.cos(a) * dist);
       TMP.copy(look); TMP.y += 0.6; cam.up.set(0, 1, 0); cam.lookAt(TMP); cam.rotateZ(nr * 0.03); cam.updateProjectionMatrix(); cam.updateMatrixWorld();

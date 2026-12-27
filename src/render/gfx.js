@@ -60,8 +60,16 @@ export function createGfx(G, canvas) {
     lights.build(q); floor.setQuality(q); weather.setQuality(q); decals.setQuality(q); particles.setQuality(q); post.setQuality(q); fx.setQuality(q);
     if (refl) { refl.dispose(); refl = null; } U.uRefl.value = null; resize(); if (G.events) G.events.emit('quality', q); if (warmed) warmup(true);
   }
+  // Einzige Quelle fuer die Bildgroesse: die wirkliche Groesse der Leinwand. iOS meldet 'resize' beim Drehen mit alten Massen oder gar nicht,
+  // deshalb zusaetzlich ResizeObserver und Vergleich in regelmaessigen Bildern (syncSize). Alle anderen Teile lesen G.view, nie innerWidth/innerHeight.
+  const view = G.view = { w: 0, h: 0 }; let dirty = true, tick = 0;
+  function syncSize() {                                // vor jedem gezeichneten Bild
+    if (!dirty && ++tick % 15) return false; dirty = false; const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h || (w === view.w && h === view.h)) return false;
+    resize(); if (G.events) G.events.emit('view', view); return true;
+  }
+  const mark = () => { dirty = true; };
   function resize() {
-    if (!q) return; const w = canvas.clientWidth || window.innerWidth || 1280, h = canvas.clientHeight || window.innerHeight || 720;
+    if (!q) return; const w = view.w = canvas.clientWidth || window.innerWidth || 1280, h = view.h = canvas.clientHeight || window.innerHeight || 720;
     let pr = Math.min(window.devicePixelRatio || 1, q.pixelRatio); const u = G.settings && G.settings.renderScale; if (u) pr *= u; const px = w * h * pr * pr; if (px > q.maxPixels) pr *= Math.sqrt(q.maxPixels / px);
     baseW = Math.max(16, Math.round(w * pr)); baseH = Math.max(16, Math.round(h * pr)); renderer.setPixelRatio(1); renderer.setSize(baseW, baseH, false); camera.aspect = w / h; camera.updateProjectionMatrix(); sized();
   }
@@ -109,7 +117,7 @@ export function createGfx(G, canvas) {
     post.pre(camera, lights.flash); renderer.setRenderTarget(T.fx); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(fxScene, camera); renderer.setClearColor(0, 1);
     post.finish(raw, camera, null); stats.drawCalls = renderer.info.render.calls; stats.tris = renderer.info.render.triangles; stats.cpuMs += (performance.now() - t0 - stats.cpuMs) * .1;
   }
-  function render(dt = .016) { const s = G.session, k = s ? (s.paused ? 0 : s.timeScale ?? 1) : 1; frame(dt * k, dt); dynres(); }
+  function render(dt = .016) { syncSize(); const s = G.session, k = s ? (s.paused ? 0 : s.timeScale ?? 1) : 1; frame(dt * k, dt); dynres(); }
   /** Shader übersetzen und Texturen hochladen; nach Laden von Level/Figuren aufrufen. */
   async function warmup(quick) {
     await ready; warmed = true; const f = cam.focus, p = new THREE.Vector3(f.x, 1, f.z), d = new THREE.Vector3(0, 0, -1); const vis = []; if (!quick) scene.traverse(o => { if (o.isMesh && !o.visible) { vis.push(o); } });
@@ -123,7 +131,7 @@ export function createGfx(G, canvas) {
   const gfx = {
     skipDraw: false,                                   // Tests: nur Simulation, kein Zeichnen
     renderer, cam, flashlight, stats, ready, fx, post: post.state, lights, weather, decals, particles, U, floor,
-    render, resize, setQuality, attachLevel, warmup, benchmark, detect, get quality() { return q; }, get mode() { return mode; },
+    render, resize, syncSize, setQuality, attachLevel, warmup, benchmark, detect, get quality() { return q; }, get mode() { return mode; },
     setLosOrigin(x, z) { losP.set(x, 0, z); playerSet = true; los.setOrigin(x, z); }, setLosEnabled(v) { los.setEnabled(v); if (!v) playerSet = false; },
     /** Figur, die der Boden-/Kontaktschatten-Pass nicht kennt: gfx.patchFloor(material) macht jedes Standardmaterial nass/spiegelnd */
     patchFloor(m) { return floor.patch(m); }, setWetness(inside, outside) { U.uWet.value.x = inside; U.uWet.value.y = outside; }, setFog(v) { U.uFog.value.x = .55 * v; U.uFog.value.y = .010 * (.4 + .6 * v); },
@@ -132,7 +140,7 @@ export function createGfx(G, canvas) {
     dispose() { post.dispose(); renderer.dispose(); },
   };
   const mm = cam.menuMode; cam.menuMode = o => { mm(o); post.state.menu = o ? 1 : 0; if (o) { los.setEnabled(false); playerSet = false; } };
-  G.gfx = gfx; if (G.events) G.events.on('powerOn', () => lights.setPower(1)); window.addEventListener('resize', resize); if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+  G.gfx = gfx; if (G.events) G.events.on('powerOn', () => lights.setPower(1)); for (const n of ['resize', 'orientationchange', 'pageshow', 'focus']) window.addEventListener(n, mark); if (window.visualViewport) visualViewport.addEventListener('resize', mark); if (window.ResizeObserver) new ResizeObserver(mark).observe(canvas);
   setQuality((G.settings && G.settings.quality) || 'auto'); return gfx;
 }
 export default createGfx;

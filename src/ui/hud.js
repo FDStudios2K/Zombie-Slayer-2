@@ -44,7 +44,7 @@ export function createHud(G) {
   function project(x, y, z) {                                   // Welt -> Bildschirm ohne Allokation
     const c = G.camera; if (!c?.matrixWorldInverse) return null; const v = c.matrixWorldInverse.elements, p = c.projectionMatrix.elements;
     const vx = v[0] * x + v[4] * y + v[8] * z + v[12], vy = v[1] * x + v[5] * y + v[9] * z + v[13], vz = v[2] * x + v[6] * y + v[10] * z + v[14], w = -vz;
-    pr.x = (p[0] * vx / Math.abs(w) * .5 + .5) * innerWidth; pr.y = (.5 - p[5] * vy / Math.abs(w) * .5) * innerHeight; pr.vis = w > 0; return pr;
+    pr.x = (p[0] * vx / Math.abs(w) * .5 + .5) * G.view.w; pr.y = (.5 - p[5] * vy / Math.abs(w) * .5) * G.view.h; pr.vis = w > 0; return pr;
   }
   const anim = (e, kf, o) => { try { return e.animate(kf, o); } catch { return null; } };
   const keyOf = a => device === 'pad' ? padName(G.settings.pad[a]?.[0]) : keyName(G.settings.keys[a]?.[0]);
@@ -149,9 +149,9 @@ export function createHud(G) {
   function pointer(i, pos, label, col) {
     const e = ptrs[i], p = S().player.pos; if (!pos) { set(e, 'hide', true); return; }
     const px = pos.x, pz = pos.z, dist = Math.hypot(px - p.x, pz - p.z); if (dist < 3.5) { set(e, 'hide', true); return; } set(e, 'hide', false);
-    const q = project(px, 1, pz); if (!q) return; const tch = device === 'touch', y0 = innerHeight < 560 ? 100 : 130, y1 = innerHeight - (innerHeight < 560 ? 178 : tch ? 260 : 230), cx = innerWidth / 2, cy = (y0 + y1) / 2; let x = q.x, y = q.y, dx = px - p.x, dz = pz - p.z;
-    const inside = q.vis && x > innerWidth * (tch ? .31 : .1) && x < innerWidth * (tch ? .69 : .9) && y > y0 && y < y1;
-    if (!inside) { const a = Math.atan2(dz, dx), rx = innerWidth * (tch ? .19 : .33), ry = (y1 - y0) / 2; x = cx + Math.cos(a) * rx; y = cy + Math.sin(a) * ry; }
+    const q = project(px, 1, pz); if (!q) return; const tch = device === 'touch', y0 = G.view.h < 560 ? 100 : 130, y1 = G.view.h - (G.view.h < 560 ? 178 : tch ? 260 : 230), cx = G.view.w / 2, cy = (y0 + y1) / 2; let x = q.x, y = q.y, dx = px - p.x, dz = pz - p.z;
+    const inside = q.vis && x > G.view.w * (tch ? .31 : .1) && x < G.view.w * (tch ? .69 : .9) && y > y0 && y < y1;
+    if (!inside) { const a = Math.atan2(dz, dx), rx = G.view.w * (tch ? .19 : .33), ry = (y1 - y0) / 2; x = cx + Math.cos(a) * rx; y = cy + Math.sin(a) * ry; }
     e.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`; e.ar.style.transform = inside ? 'rotate(180deg)' : `rotate(${(Math.atan2(dx, -dz) * 57.3).toFixed(0)}deg)`;
     if (e._c !== col) { e._c = col; e.style.setProperty('--c', col); } set(e.tx, 'text', `${label} ${Math.round(dist)} m`);
   }
@@ -161,7 +161,7 @@ export function createHud(G) {
     pointer(0, pos, nm, '#8fa76a'); const m = s.quest?.marker; pointer(1, m?.pos || (m?.x !== undefined ? m : null), m?.label || 'Auftrag', '#f3c36b');
     const b = s.boss; pointer(2, b?.pos && b.hp > 0 && !onScreen(b.pos) ? b.pos : null, 'Boss', '#e2482f');
   }
-  const onScreen = p => { const q = project(p.x, 1, p.z); return q && q.vis && q.x > 0 && q.x < innerWidth && q.y > 0 && q.y < innerHeight; };
+  const onScreen = p => { const q = project(p.x, 1, p.z); return q && q.vis && q.x > 0 && q.x < G.view.w && q.y > 0 && q.y < G.view.h; };
 
   // --- Karten ---
   const B = () => G.level?.bounds || G.level?.data?.bounds || { x0: -45, z0: -35, x1: 41, z1: 35 };

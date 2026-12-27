@@ -17,8 +17,17 @@ if ('serviceWorker' in navigator) {
   sw.addEventListener('controllerchange', () => { if (neu) location.reload(); });
   sw.addEventListener('message', e => { if (e.data === 'vollstaendig') { document.documentElement.dataset.offline = 'ja'; if (!merken('zs2.offline')) { merken('zs2.offline', '1'); if (globalThis.ZS2?.ui?.mode === 'menu') globalThis.ZS2.ui.toast('Fertig geladen. Das Spiel startet jetzt auch ohne Netz.'); } } });
   sw.register('sw.js').then(async r => {
-    if (r.waiting && hatte) { neu = true; r.waiting.postMessage('umschalten'); return; }
-    const bereit = await sw.ready; await imMenue(); bereit.active.postMessage('fuellen');
+    const wechseln = () => { neu = true; r.waiting.postMessage('umschalten'); };
+    if (r.waiting && hatte) { wechseln(); return; }
+    // Auf dem iPhone kommt die App oft nur aus dem Hintergrund zurück, ohne neu zu starten: dann hier nach Updates sehen
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      if (r.waiting && hatte && globalThis.ZS2?.ui?.mode === 'menu') wechseln(); else r.update().catch(() => { });
+    });
+    const bereit = await sw.ready, G = await imMenue(); bereit.active.postMessage('fuellen'); r.update().catch(() => { });
+    const fassung = (await caches.keys()).filter(n => n.startsWith('zs2-')).pop(), vorher = merken('zs2.fassung');
+    if (hatte && !r.installing && !r.waiting && fassung !== vorher) G.ui.toast('Neue Version ist aktiv.');
+    if (!r.installing && !r.waiting) merken('zs2.fassung', fassung);
   }).catch(e => console.warn('[App] kein Zwischenspeicher', e));
   navigator.storage?.persist?.().catch(() => { });
 }

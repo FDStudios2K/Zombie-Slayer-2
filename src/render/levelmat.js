@@ -133,7 +133,7 @@ float lvDamp = clamp(lvWet * .55 + lvPud, 0., 1.);
 lvAlb *= mix(1., .58, lvDamp); lvRough = mix(mix(lvRough, lvRough * .72, lvWet), .07, lvPud); lvMetal *= 1. - lvPud;
 // Unterwasser: Blaufilter + Kaustik
 if (vWP.y < uWaterY) { float dd = uWaterY - vWP.y; vec2 c = vWP.xz * 1.3 + vWP.y * .6; float k = abs(sin(c.x * 2.1 + uTime * .7 + sin(c.y * 1.7 - uTime * .5) * 1.4)) * abs(sin(c.y * 2.3 - uTime * .6 + sin(c.x * 1.9 + uTime * .4) * 1.3));
-  k = pow(1. - k, 5.); lvAlb *= exp(-dd * vec3(.42, .1, .03)); lvLight *= vec3(.55, .9, 1.25) * (1. + k * 1.6); lvLight += vec3(.02, .16, .5) * uPoolGlow * exp(-abs(dd - 4.2) * .45) * .6; }
+  k = pow(max(1. - k, 0.), 5.); lvAlb *= exp(-dd * vec3(.42, .1, .03)); lvLight *= vec3(.55, .9, 1.25) * (1. + k * 1.6); lvLight += vec3(.02, .16, .5) * uPoolGlow * exp(-abs(dd - 4.2) * .45) * .6; }
 diffuseColor.rgb = lvAlb;
 `;
 const FRAG_NORMAL = /* glsl */`
@@ -210,7 +210,7 @@ export function waterMaterial(U) {
     void main() {
       vec2 p = vWP.xz; vec2 g = wv(p, vec2(.8, .6), 2.3, 1.1) * .5 + wv(p, vec2(-.5, .86), 3.7, 1.5) * .35 + wv(p, vec2(.2, -.98), 6.1, 2.1) * .22 + wv(p + g_o(p), vec2(-.9, -.4), 11., 3.1) * .14;
       vec3 N = normalize(vec3(-g.x * .055, 1., -g.y * .055)), V = normalize(cameraPosition - vWP); float f = .02 + .98 * pow(1. - max(dot(N, V), 0.), 5.);
-      vec3 c = vec3(0.); for (int i = 0; i < ${MAX_LAMPS}; i++) { if (uLampC[i].w <= 0.) continue; vec4 b = uLampB[i]; if (vWP.x < b.x || vWP.z < b.y || vWP.x > b.z || vWP.z > b.w) continue; vec3 L = normalize(uLampP[i].xyz - vWP), H = normalize(L + V); c += uLampC[i].rgb * pow(max(dot(N, H), 0.), 900.) * .3; }
+      vec3 c = vec3(0.); for (int i = 0; i < ${MAX_LAMPS}; i++) { if (uLampC[i].w <= 0.) continue; vec4 b = uLampB[i]; if (vWP.x < b.x || vWP.z < b.y || vWP.x > b.z || vWP.z > b.w) continue; vec3 L = normalize(uLampP[i].xyz - vWP), H = normalize(L + V); c += uLampC[i].rgb * pow(max(dot(N, H), 0.), 1400.) * .12; } c = c / (1. + c * .9);
       float s = g.x * .5 + g.y * .5; vec3 glow = vec3(.01, .13, .42) * uPoolGlow * (.55 + .35 * s);
       gl_FragColor = vec4(c + glow * .55 + vec3(.03, .06, .09) * f, clamp(.16 + f * .6 + dot(c, vec3(.4)), 0., 1.));
       #include <tonemapping_fragment>

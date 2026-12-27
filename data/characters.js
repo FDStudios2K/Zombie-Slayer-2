@@ -91,7 +91,7 @@ export const BADGES = [
   { id: 'wolf', name: 'Wolf', price: 1000 }, { id: 'zahn', name: 'Zahnrad', price: 500 },
 ];
 export const POSES = [
-  { id: 'stand', name: 'Locker', price: 0 }, { id: 'bereit', name: 'Bereit', price: 0 }, { id: 'arme', name: 'Arme verschränkt', price: 250 },
+  { id: 'stand', name: 'Locker', price: 0 }, { id: 'bereit', name: 'Bereit', price: 0 }, { id: 'arme', name: 'Hände verschränkt', price: 250 },
   { id: 'gruss', name: 'Meldung', price: 350 }, { id: 'schulter', name: 'Waffe geschultert', price: 600 }, { id: 'sieg', name: 'Sieg', price: 1000 },
 ];
 export const CALLSIGNS = ['VIKTOR', 'LENA', 'GRAUWOLF', 'KRÄHE', 'FALKE', 'ROST', 'SCHICHT 3', 'ASCHE', 'NACHTDIENST', 'KESSEL', 'MARDER', 'NORDTOR'];

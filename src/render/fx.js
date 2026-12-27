@@ -59,11 +59,11 @@ export function createFx(ctx) {
       void main(){ float z=sceneZ(); if(z<vZ-.03) discard; float soft=clamp((z-vZ)/.08+.2,0.,1.); float v=abs(vU.y),k=vK.x,x=vU.x*vLen; vec3 c=vec3(0.); float al=0.; float ends=smoothstep(0.,.04,vU.x)*smoothstep(1.,.985,vU.x);
         if(k<.5){ float w=exp(-v*v*9.)+exp(-v*v*70.)*2.; c=vC.rgb*w*smoothstep(0.,1.,vU.x)*smoothstep(1.,.94,vU.x); c+=vec3(dot(c,vec3(.33)))*exp(-v*v*70.)*.6; }
         else if(k<1.5){ float d=texture2D(uNoise,vec2(x*.09-uTime*.05,uTime*.03)).r; c=vC.rgb*(exp(-v*v*40.)*1.2+exp(-v*v*7.)*.22)*(.45+.9*d)*mix(1.,.35,vU.x); }
-        else if(k<2.5){ float n1=texture2D(uNoise,vec2(x*.05-uTime*2.1,vU.y*.10+vK.y)).r, n2=texture2D(uNoise,vec2(x*.13-uTime*3.7,vU.y*.2+uTime*.4)).g; float off=(n1-.5)*.35; float u=abs(vU.y+off); float core=exp(-u*u*160.)*3.; float mid=exp(-u*u*16.)*(.45+1.1*n2); float halo=exp(-v*v*4.5)*.16; c=vC.rgb*(mid+halo)+mix(vC.rgb,vec3(1.)*dot(vC.rgb,vec3(.4)),.75)*core; float hx=sin(x*5.-uTime*26.+vK.y*6.)*.42; c+=vC.rgb*exp(-pow((vU.y-hx)*11.,2.))*.7; c*=ends*vC.a; }
+        else if(k<2.5){ float n1=texture2D(uNoise,vec2(x*.05-uTime*2.1,vU.y*.10+vK.y)).r, n2=texture2D(uNoise,vec2(x*.13-uTime*3.7,vU.y*.2+uTime*.4)).g; float off=(n1-.5)*.35; float u=abs(vU.y+off); float core=exp(-u*u*160.)*3.; float mid=exp(-u*u*16.)*(.45+1.1*n2); float halo=exp(-v*v*4.5)*.16; c=vC.rgb*(mid+halo)+mix(vC.rgb,vec3(1.)*dot(vC.rgb,vec3(.4)),.75)*core; float hx=sin(x*5.-uTime*26.+vK.y*6.)*.42; c+=vC.rgb*exp(-(vU.y-hx)*(vU.y-hx)*121.)*.7; c*=ends*vC.a; }
         else if(k<3.5){ float fr=floor(uTime*22.+vK.y*9.); float r=fract(sin(fr*12.989)*43758.5); vec2 uv=vec2(fract(x*.28+r),clamp(.5+vU.y*(r>.5?.5:-.5),.02,.98)); float a=texture2D(uTex,(vec2(3.,3.)+vec2(clamp(uv.x,.01,.99),uv.y))*.25).r; c=vC.rgb*a*1.2+vec3(1.)*smoothstep(.6,1.,a)*dot(vC.rgb,vec3(.4)); c*=(.55+.45*r)*ends*vC.a*(1.-vK.w); }
         else if(k<4.5){ float s=fract(x*9.); float link=step(.12,s)*step(s,.88)*step(v,mod(floor(x*9.),2.)<.5?.85:.4); al=link; c=vec3(.045,.043,.04)*vL*(1.2-v*.7); }
         else if(k<5.5){ float n=texture2D(uNoise,vec2(x*.04-uTime*1.6,vU.y*.18+vK.y)).r; float u=v+(n-.5)*.22; c=vC.rgb*(exp(-u*u*5.)*(.5+.9*n))+vec3(1.,.97,.9)*exp(-u*u*26.)*dot(vC.rgb,vec3(.4))*1.6; c*=ends*vC.a; }
-        else { float n=texture2D(uNoise,vec2(vU.y*.12+vK.y,x*.10-uTime*.10)).r; c=vC.rgb*exp(-v*v*5.)*pow(1.-vU.x,2.2)*(.4+.9*n)*vC.a; }
+        else { float n=texture2D(uNoise,vec2(vU.y*.12+vK.y,x*.10-uTime*.10)).r; c=vC.rgb*exp(-v*v*5.)*pow(max(1.-vU.x,0.),2.2)*(.4+.9*n)*vC.a; }
         gl_FragColor=vec4(c*soft,al); }` });
   const beamMesh = new THREE.Mesh(bg, beamMat); beamMesh.frustumCulled = false; beamMesh.renderOrder = 7; fxScene.add(beamMesh);
   let bHead = BH, bDirty = false; const bUsed = new Array(BH).fill(null);                         // 0..BH-1 dauerhafte Handles, Rest Leuchtspuren
@@ -78,7 +78,7 @@ export function createFx(ctx) {
     fragmentShader: `uniform sampler2D uNoise; uniform float uTime; varying vec2 vU; varying vec4 vC; varying vec3 vK; varying float vZ; ${DEPTH_GLSL}
       void main(){ if(sceneZ()<vZ-.12) discard; float r=length(vU)*1.08,k=vK.x,s=vK.y; float px=.035/vK.z; float a=0.; float n=texture2D(uNoise,vU*vK.z*.13+uTime*.02).r;
         if(s<.5){ float e=smoothstep(px*2.6,0.,abs(r-1.+px*2.)); float g=smoothstep(.55,1.,r)*step(r,1.)*.28; float f=step(r,k)*.10+smoothstep(px*3.,0.,abs(r-k))*.5*step(r,1.); a=(e*.95+g+f)*(.65+.6*n)*(1.-smoothstep(.93,1.,k)); a*=.8+.2*sin(uTime*9.); }
-        else if(s<1.5){ float R=1.-pow(1.-k,3.); float w=.10*(1.-k)+.02; float d=r-R; a=exp(-d*d/(w*w))*step(d,w*2.)*(1.-k)*(1.-k)*.7; }
+        else if(s<1.5){ float R=1.-pow(max(1.-k,0.),3.); float w=.10*(1.-k)+.02; float d=r-R; a=exp(-d*d/(w*w))*step(d,w*2.)*(1.-k)*(1.-k)*.7; }
         else if(s<2.5){ float d=r-.72; a=exp(-r*r*3.4)*.55+exp(-d*d*260.)*.35*(.6+.6*n); a*=.72+.28*sin(uTime*2.6); }
         else { float an=atan(vU.y,vU.x); float e=smoothstep(px*4.,0.,abs(r-1.+px*3.))*step(.25,fract(an*3.8197+uTime*.25)); a=(e*.9+smoothstep(.75,1.,r)*step(r,1.)*.18)*(.7+.5*n); }
         gl_FragColor=vec4(vC.rgb*a*vC.a,0.); }` });
