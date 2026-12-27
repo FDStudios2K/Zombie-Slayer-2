@@ -1,0 +1,23 @@
+// Balance-Lauf: node dev/game-sim.mjs [Läufe=3] [maxRunde=20] [Startrunde=1] [seed=1] [Bot=mittel|schwach|gut] [Ausrüstung=start|mitte|spät]
+import { mockG, createBot, createSession, problems } from './game-mock.mjs';
+const A = process.argv.slice(2), n = (i, d) => A[i] === undefined ? d : +A[i], runs = n(0, 3), maxR = n(1, 20), startR = n(2, 1), seed0 = n(3, 1);
+const BOT = { schwach: { err: 8, react: 0.45, dodge: 0.1, think: 0.35 }, mittel: {}, gut: { err: 2.5, react: 0.14, dodge: 1.2, think: 0.07 } }[A[4] || 'mittel'];
+const { zombieHp } = await import('../src/game/rounds.js');
+const DT = 1 / 60, GEAR = { mitte: { primary: { id: 'g36', pap: 1 }, secondary: { id: 'nashorn' }, vest: { id: 'weste2' }, helmet: { id: 'helm2' }, backpack: { id: 'ruck2' }, belt1: { id: 'granate', n: 3 }, belt2: { id: 'verband', n: 3 } }, 'spät': { primary: { id: 'rpk', pap: 2, element: 'fire' }, secondary: { id: 'saiga', pap: 1 }, vest: { id: 'weste3' }, helmet: { id: 'helm3' }, backpack: { id: 'ruck3' }, talisman: { id: 'tal_kern' }, belt1: { id: 'haftmine', n: 3 }, belt2: { id: 'verband', n: 3 } } }, L = GEAR[A[5]] || { primary: { id: 'pumpe870' }, secondary: { id: 'p8' }, vest: { id: 'weste1' }, backpack: { id: 'ruck1' }, belt1: { id: 'granate', n: 2 }, belt2: { id: 'verband', n: 2 } };
+const agg = {}; let tot = 0, frames = 0, worst = 0;
+for (let i = 0; i < runs; i++) {
+  const G = mockG(), S = createSession(G, { character: 'p_soldat', loadout: L, startRound: startR, seed: seed0 + i }), bot = createBot(G, S, BOT);
+  G.quality.maxAlive = 36; const rows = []; let cur = null, dmgOut = 0, hurt = 0, down = 0;
+  G.events.on('hit', e => { dmgOut += Math.min(e.dmg, 1e6); }); G.events.on('playerHurt', e => { hurt += e.dmg; }); G.events.on('playerDown', () => { down++; });
+  G.events.on('roundStart', e => { cur = { n: e.n, t: S.time, boss: e.boss, d0: dmgOut, h0: hurt, p0: S.pointsTotal, dn: down }; });
+  const close = () => { if (!cur) return; const t = S.time - cur.t; rows.push({ n: cur.n, boss: cur.boss, t, dps: (dmgOut - cur.d0) / t, hurt: hurt - cur.h0, pts: S.pointsTotal - cur.p0, w: S.player.weapons.map(w => w.id + (w.pap || '')).join('+'), perks: S.player.perks.length, down: down - cur.dn }); cur = null; };
+  G.events.on('roundEnd', close); let end = null; G.events.on('sessionEnd', e => { end = e; close(); });
+  const t0 = performance.now(); let n = 0; while (!end && S.round <= maxR && S.time < 5400 && !(cur && S.time - cur.t > 420)) { bot.update(DT); const a = performance.now(); S.update(DT); const b = performance.now() - a; if (n > 200 && b > worst) worst = b; n++; if (!Number.isFinite(S.player.pos.x + S.player.pos.z + S.player.hp + S.points + S.money)) throw new Error('NaN im Spieler, Zeit ' + S.time); for (const e of S.enemies) if (!Number.isFinite(e.pos.x + e.pos.z + e.hp + e.yaw)) throw new Error('NaN in Gegner ' + e.type + ' ' + e.state); }
+  if (cur && S.time - cur.t > 400) console.log('  HÄNGT:', S.time | 0, S.state, 'übrig', S.left, 'P', S.player.pos.x.toFixed(1), S.player.pos.z.toFixed(1), S.zone, 'HP', S.player.hp | 0, S.player.weapons.map(w => w.id + w.mag + '/' + w.reserve).join(' '), S.enemies.slice(0, 6).map(e => [e.type, e.state, e.act && e.act.p.t, 'ph' + e.wph, e.hp | 0, e.pos.x.toFixed(1), e.pos.z.toFixed(1), e.dist.toFixed(1), e.losOk].join(',')).join(' | '));
+  tot += performance.now() - t0; frames += n;
+  console.log(`Lauf ${i + 1}: Runde ${S.round} (${end ? end.result + ' durch ' + S.killer : 'Limit'}), ${Math.round(S.time)} s, Kills ${S.kills} (Kopf ${S.heads}), Euro ${Math.round(S.money)}, Punkte ${S.pointsTotal}, Bosse ${S.bossKills}, Beutel ${S.bag.map(b => b.id).join(',')}, Quest ${S.quest.step}, max Figuren ${G.stat.maxActors}, offene FX ${G.stat.open}`);
+  console.log('  Käufe:', bot.log.bought.join(' ')); for (const r of rows) (agg[r.n] = agg[r.n] || []).push(r);
+}
+console.log('\nRunde | Läufe | Zeit s | DPS | Zombie-HP | erlitten | Punkte | Niederschläge | Waffen'); const av = (a, k) => a.reduce((s, x) => s + x[k], 0) / a.length;
+for (const n of Object.keys(agg).map(Number).sort((a, b) => a - b)) { const a = agg[n]; console.log([String(n).padStart(3) + (a[0].boss ? '*' : ' '), a.length, av(a, 't').toFixed(0).padStart(4), av(a, 'dps').toFixed(0).padStart(6), zombieHp(n), av(a, 'hurt').toFixed(0).padStart(4), av(a, 'pts').toFixed(0).padStart(6), av(a, 'down').toFixed(1), a[0].w + ' P' + a[0].perks].join(' | ')); }
+console.log(`\nLogik je Frame: ${(tot / frames).toFixed(3)} ms (mit Bot), schlechtester ${worst.toFixed(1)} ms`); if (problems.size) { console.log('PROBLEME:', [...problems]); process.exitCode = 1; }
