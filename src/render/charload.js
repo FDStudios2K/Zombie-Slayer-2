@@ -34,7 +34,7 @@ export async function loadCharGlb(url, { size = 1024, mask = null } = {}) {
   const m = js.materials[0], pb = m.pbrMetallicRoughness, info = js.extras || {}, big = /_hi\.glb/.test(url) ? (matchMedia('(pointer: fine)').matches ? 4096 : 2048) : size;
   const [map, normal, orm, mk] = await Promise.all([texture(f, pb.baseColorTexture.index, true, big), texture(f, m.normalTexture && m.normalTexture.index, false, big), texture(f, pb.metallicRoughnessTexture && pb.metallicRoughnessTexture.index, false, big),
     mask ? fetch(mask).then(r => r.ok ? r.blob() : null).then(b => b && decodeImage(b)).then(im => im && mkTex(im, false)).catch(() => null) : null]);
-  return { nb, off, par, ib, lods, map, normal, orm, mask: mk, info, extra: info.extra || [] };
+  return { haar: big >= 2048 && /p_\w+_hi\.glb/.test(url), nb, off, par, ib, lods, map, normal, orm, mask: mk, info, extra: info.extra || [] };
 }
 
 // kleine starre Teile: alle Meshes zu einem Object3D mit Sondenlicht

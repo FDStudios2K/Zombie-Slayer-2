@@ -124,7 +124,7 @@ export function createMenuScene(G) {
       t += dt; const k = 1 - Math.exp(-dt * 6); cur.h += (tgt.h - cur.h) * k; cur.dist += (tgt.dist * zoom - cur.dist) * k; frame += (frameT - frame) * k;
       if (Math.abs(vy) > .01) { yawT += vy * dt; vy *= Math.exp(-dt * 4); } yaw += (yawT - yaw) * (1 - Math.exp(-dt * 7)); spin.rotation.y = rig.rotation.y = yaw;
       const H = cfg ? CHARACTERS[cfg.char].height * cfg.body.height : 1.8, y = cur.h * H, { w, h } = G.view, asp = w / h;
-      if (camera.aspect !== asp) camera.aspect = asp; const br = Math.sin(t * .6) * .008; camera.position.set(Math.sin(t * .17) * .05, y + .16 + cur.dist * .035 + br, cur.dist); V.set(0, y, 0); camera.lookAt(V);
+      if (camera.aspect !== asp) camera.aspect = asp; const br = Math.sin(t * .6) * .008; camera.position.set(Math.sin(t * .17) * .05, y + .16 * Math.min(1, cur.dist / 3.2) * (cur.dist < 2 ? cur.dist / 2 : 1) + cur.dist * .035 + br, cur.dist); V.set(0, y, 0); camera.lookAt(V);
       camera.setViewOffset(w, h, -frame * w, -h * .062, w, h); camera.updateProjectionMatrix();
       const fl = Math.sin(t * 13) + Math.sin(t * 7.3) > 1.72 ? .35 : 1; if (backM.map) backM.color.setScalar(.92 + .08 * fl); rl.intensity = 1.6 + Math.sin(t * 2.4) * 1.3;
       const a = dg.attributes.position.array; for (let i = 0; i < N; i++) { a[i * 3 + 1] += dt * (.02 + (i % 7) * .004); a[i * 3] += Math.sin(t * .3 + i) * dt * .03; if (a[i * 3 + 1] > 3.2) a[i * 3 + 1] = 0; } dg.attributes.position.needsUpdate = true;

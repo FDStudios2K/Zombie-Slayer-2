@@ -1,6 +1,6 @@
 // Materialien der Figuren: MeshStandardMaterial + eigenes Skinning, Sondenlicht, Randlicht, Blut/Naesse/Schmutz, Schnittmaske, Dither, Spieler-Zonen
 import * as THREE from '../../vendor/three.module.js';
-const PARC = 96; // = MAXB*3 (crowd.js)
+const PARC = 156; // = MAXB*3 (crowd.js)
 
 function noiseTex(n = 128) { // R grob, G fein, B Spritzer, A Kratzer (kachelbar)
   const d = new Uint8Array(n * n * 4); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -45,7 +45,7 @@ export async function loadFein(sh) {
 
 export function shared(tex) {
   const w = new THREE.DataTexture(new Uint8Array([90, 90, 95, 255]), 1, 1, THREE.RGBAFormat); w.needsUpdate = true;
-  return { uBones: { value: tex }, uNoise: { value: noiseTex() }, uFein: { value: feinTex(new Uint8Array(24).fill(128), 1) }, uProbe: { value: w }, uProbeBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uProbeK: { value: 0 }, uTime: { value: 0 }, uFill: { value: new THREE.Color(.018, .022, .028) }, uRimK: { value: 1 }, uSkyDir: { value: new THREE.Vector3(.25, .8, -.55).normalize() } };
+  return { uBones: { value: tex }, uNoise: { value: noiseTex() }, uFein: { value: feinTex(new Uint8Array(24).fill(128), 1) }, uProbe: { value: w }, uProbeBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uProbeK: { value: 0 }, uTime: { value: 0 }, uFill: { value: new THREE.Color(.018, .022, .028) }, uRimK: { value: 1 }, uFigK: { value: 1 }, uSkyDir: { value: new THREE.Vector3(.25, .8, -.55).normalize() } };
 }
 
 const VPARS = `
@@ -102,22 +102,28 @@ function patchVertex(s, lit) {
 }
 
 const FPARS = `
-uniform sampler2D uNoise; uniform sampler2D uOrm; uniform float uTime; uniform float uRimK; uniform float uRim; uniform vec3 uSkyDir;
+uniform sampler2D uNoise; uniform sampler2D uOrm; uniform float uTime; uniform float uRimK; uniform float uFigK; uniform float uRim; uniform vec3 uSkyDir;
 varying float vCut; varying float vOp; varying vec3 vBP; varying vec3 vBN; varying vec4 vP0; varying vec4 vP1; varying vec4 vP2; varying vec4 vP4; varying float vSeed; varying float vWY; varying vec3 vProbe; varying vec2 vPGrad;
 float zsAO = 1., zsBlood = 0., zsFlesh = 0., zsWet = 0.; vec3 zsOrm;
 #ifdef ZS_CUSTOM
 uniform sampler2D uMask; uniform vec3 uZCol[6]; uniform float uZOn[6]; uniform vec3 uZAvg[6]; uniform float uZCamo[6]; uniform sampler2D uPat; uniform vec3 uC2; uniform vec3 uC3; uniform vec2 uCamo; uniform float uDirt; uniform float uWear; uniform float uHide;
-uniform sampler2D uBadge; uniform mat4 uBadgeM; uniform float uBadgeOn; float zsSkin = 0.;
+uniform sampler2D uBadge; uniform mat4 uBadgeM; uniform float uBadgeOn; float zsSkin = 0., zsAuge = 0.;
 #ifdef ZS_FEIN
 uniform highp sampler2DArray uFein; vec3 zsFn = vec3(0.); vec4 zsFd = vec4(0.);
 // je Zone: Schicht, Kachel in m, Stärke Relief, Stärke Helligkeit (Oberteil, Hose, Weste, Leder, Haar, Haut)
-const vec4 ZF[6] = vec4[6](vec4(0., .20, 1.0, .20), vec4(1., .15, 1.1, .16), vec4(2., .17, 1.25, .22), vec4(3., .24, 1.1, .16), vec4(5., .05, .0, .0), vec4(4., .085, .34, .05));
+const vec4 ZF[6] = vec4[6](vec4(0., .20, 1.0, .20), vec4(1., .15, 1.1, .16), vec4(2., .17, 1.25, .22), vec4(3., .24, 1.1, .16), vec4(5., .05, .0, .0), vec4(4., .085, .14, .03));
 #endif
 #endif
+`;
+// Haar- und Wimpernkarten: Deckung je Bildpunkt nachschaerfen (Kantenglaettung ueber die MSAA-Proben)
+const HAAR = `float zsHaar(float a, vec2 uv){ if (uv.x < .7495 || uv.y < .666 || uv.y > .917) return 1.; vec2 d = fwidth(uv) * vec2(4096., 3072.); float l = max(0., log2(max(max(d.x, d.y), 1e-4))); a *= 1. + l * .22; return clamp((a - .46) / max(fwidth(a), .02) + .5, 0., 1.); }
 `;
 const FMAP = `
 #include <map_fragment>
 vec2 zsUv = vMapUv;
+#ifdef ZS_HAAR
+  diffuseColor.a = zsHaar(diffuseColor.a, vMapUv); if (diffuseColor.a < .12) discard;
+#endif
 ${FCUT}
 zsOrm = texture2D(uOrm, vMapUv).rgb; zsAO = zsOrm.r;
 vec4 zn = texture2D(uNoise, vMapUv * 3. + vSeed), zg = texture2D(uNoise, vBP.xy * 1.7 + vBP.z * .9 + vSeed * 3.);
@@ -133,15 +139,16 @@ vec4 zn = texture2D(uNoise, vMapUv * 3. + vSeed), zg = texture2D(uNoise, vBP.xy 
     c0 += (plain - src) * w; }
   float cloth = clamp(wz[0] + wz[1] + wz[2] + wz[3], 0., 1.);
   if (uBadgeOn > .5) { vec3 bq = (uBadgeM * vec4(vBP, 1.)).xyz; if (all(lessThan(abs(bq), vec3(.5))) && vBN.x > .35) { vec4 bt = texture2D(uBadge, bq.xy + .5); c0 = mix(c0, bt.rgb * (.55 + .45 * min(lum * 6., 1.)), bt.a); } }
-  zsSkin = wz[5];
+  zsSkin = wz[5]; zsAuge = step(.875, vMapUv.x) * step(.6667, vMapUv.y) * step(vMapUv.y, .8333) * step(.5, 1. - wz[4]);
 #ifdef ZS_FEIN
-  { int zi = 2; float zw = .0, zs = 0.; for (int i = 0; i < 6; i++) { zs += wz[i]; if (wz[i] > zw) { zw = wz[i]; zi = i; } } if (zs < .4) { zi = 2; zw = 1. - zs; } vec4 F = ZF[zi]; F.zw *= smoothstep(.45, .85, zw); bool ax = an.x > max(an.z, an.y), ay = !ax && an.y > an.z; vec3 gx = dFdx(vBP), gy = dFdy(vBP);
+  { int zi = 2; float zw = .0, zs = 0.; for (int i = 0; i < 6; i++) { zs += wz[i]; if (wz[i] > zw) { zw = wz[i]; zi = i; } } if (zs < .4) { zi = 2; zw = 1. - zs; } vec4 F = ZF[zi]; F.zw *= smoothstep(.45, .85, zw) * (1. - zsAuge); bool ax = an.x > max(an.z, an.y), ay = !ax && an.y > an.z; vec3 gx = dFdx(vBP), gy = dFdy(vBP);
     zsFd = vec4(ax ? gx.zy : ay ? gx.xz : gx.xy, ax ? gy.zy : ay ? gy.xz : gy.xy) / F.y; vec3 f = textureGrad(uFein, vec3(cuv / F.y, F.x), zsFd.xy, zsFd.zw).rgb;
     zsFn = vec3((f.r * 2. - 1.) * F.z, (1. - f.g * 2.) * F.z, 1.); c0 *= 1. + (f.b - .5) * 2. * F.w * 2.; zsOrm.g = clamp(zsOrm.g + (.5 - f.b) * .3, .2, 1.); }
 #endif
-  zsOrm.g = mix(mix(zsOrm.g, max(zsOrm.g, .66), wz[4]), clamp(zsOrm.g, .36, .60), zsSkin);
+  zsOrm.g = mix(mix(zsOrm.g, max(zsOrm.g, .66), wz[4]), clamp(zsOrm.g, .34, .62), zsSkin); if (zsAuge > .5) zsOrm.g = .10;
   float edge = smoothstep(.55, .95, zg.g + (1. - zsAO) * .35) , wr = uWear * (smoothstep(.52, .75, zn.g) * .55 + zn.a * .9 * uWear); c0 = mix(c0, mix(vec3(dot(c0, vec3(.33))) * 1.35 + .02, c0 * 1.4, .4), clamp(wr, 0., .8) * cloth);
   float dl = uDirt * (smoothstep(1.35, .0, vBP.y) * .75 + .35) * smoothstep(.25, .72, zg.r + (1. - zsAO) * .5); c0 = mix(c0, vec3(.052, .040, .027) * (.7 + zn.g * .8), clamp(dl, 0., .88)); zsOrm.g = mix(zsOrm.g, .95, dl * .7);
+  { float l = dot(c0, vec3(.2126, .7152, .0722)); c0 = max(vec3(0.), mix(vec3(l), c0, 1. + (1. - uFigK) * .5)); }
   diffuseColor.rgb = c0;
 }
 #endif
@@ -170,7 +177,17 @@ const FNRM = `
 const FSKIN = `
 { float z = dot(reflectedLight.directDiffuse, vec3(.2126, .7152, .0722)); if (z > .19) { float k = .19 * (1. + log(z / .19) * .66) / z; reflectedLight.directDiffuse *= k; reflectedLight.directSpecular *= mix(1., k, .7); } }   // dicht an Lampen nicht ausbrennen
 #ifdef ZS_CUSTOM
-if (zsSkin > .02) { vec3 lw = vec3(.2126, .7152, .0722); float x = dot(reflectedLight.directDiffuse, lw) / max(dot(diffuseColor.rgb, lw), .01); reflectedLight.directDiffuse *= mix(vec3(1.), mix(vec3(1.45, .84, .68), vec3(1.), smoothstep(.0, .5, x)), zsSkin); }
+{ reflectedLight.directDiffuse *= uFigK; reflectedLight.indirectDiffuse *= uFigK; reflectedLight.directSpecular *= uFigK; reflectedLight.indirectSpecular *= uFigK; }   // Spielfigur hebt sich dunkler und satter vom hellen Boden ab
+#endif
+`;
+const FDIR = `
+#ifdef ZS_CUSTOM
+void zsDirect(const in IncidentLight l, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in PhysicalMaterial m, inout ReflectedLight r) {
+  RE_Direct_Physical(l, p, n, v, cn, m, r); if (zsSkin < .02) return;
+  float d = dot(n, l.direction); vec3 w = vec3(.34, .22, .17), k = saturate((d + w) / (1. + w)); k *= k * vec3(.97, .93, .91); r.directDiffuse += (k - saturate(d)) * zsSkin * l.color * BRDF_Lambert(m.diffuseColor);   // Streulicht unter der Haut, Rot dringt am weitesten
+}
+#undef RE_Direct
+#define RE_Direct zsDirect
 #endif
 `;
 const FROUGH = `float roughnessFactor = mix(zsOrm.g, .28, zsBlood * .8 * step(.01, zsBlood)); roughnessFactor = mix(roughnessFactor, .30, zsFlesh); roughnessFactor = clamp(mix(roughnessFactor, roughnessFactor * .42, zsWet), .08, 1.);`;
@@ -188,8 +205,8 @@ const FEND = `
 function std(sh, own, cut, custom) {
   return s => {
     Object.assign(s.uniforms, sh, own); patchVertex(s, true);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FPARS + DITHER).replace('#include <map_fragment>', FMAP).replace('#include <roughnessmap_fragment>', FROUGH).replace('#include <metalnessmap_fragment>', FMETAL)
-      .replace('#include <normal_fragment_maps>', FNRM).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + FSKIN).replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + PROBE_F + PROBE_S).replace('#include <opaque_fragment>', FEND);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FPARS + DITHER + HAAR).replace('#include <map_fragment>', FMAP).replace('#include <roughnessmap_fragment>', FROUGH).replace('#include <metalnessmap_fragment>', FMETAL)
+      .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + FDIR).replace('#include <normal_fragment_maps>', FNRM).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + FSKIN).replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + PROBE_F + PROBE_S).replace('#include <opaque_fragment>', FEND);
   };
 }
 const AVG = [[.045, .05, .055], [.09, .075, .05], [.16, .13, .08], [.03, .028, .025], [.03, .022, .016], [.42, .27, .19]];
@@ -201,8 +218,8 @@ export function makeMaterials(sh, glb, rig, { custom, normal, fein }) {
     Object.assign(own, { uMask: { value: glb.mask || blk }, uZCol: { value: av.map(() => new THREE.Color()) }, uZOn: { value: [0, 0, 0, 0, 0, 0] }, uZAvg: { value: av.map(c => new THREE.Vector3(...c)) }, uZCamo: { value: [0, 0, 0, 0, 0, 0] }, uPat: { value: blk }, uC2: { value: new THREE.Color() }, uC3: { value: new THREE.Color() }, uCamo: { value: new THREE.Vector2(0, 2) }, uDirt: { value: 0 }, uWear: { value: 0 }, uHide: { value: 0 }, uBadge: { value: blk }, uBadgeM: { value: new THREE.Matrix4() }, uBadgeOn: { value: 0 } });
   }
   const mk = cut => {
-    const m = new THREE.MeshStandardMaterial({ map: glb.map, normalMap: normal ? glb.normal : null, roughness: 1, metalness: 0, side: cut ? THREE.DoubleSide : THREE.FrontSide, shadowSide: cut ? THREE.DoubleSide : THREE.BackSide }); m.normalScale.set(1, 1);
-    m.defines = { ...m.defines }; if (cut) m.defines.ZS_CUT = 1; if (custom) m.defines.ZS_CUSTOM = 1; if (custom && fein) m.defines.ZS_FEIN = 1; m.onBeforeCompile = std(sh, own, cut, custom); m.customProgramCacheKey = () => 'zsChar' + (cut ? 1 : 0) + (custom ? 1 : 0) + (fein ? 1 : 0); return m;
+    const m = new THREE.MeshStandardMaterial({ map: glb.map, normalMap: normal ? glb.normal : null, roughness: 1, metalness: 0, side: cut ? THREE.DoubleSide : THREE.FrontSide, shadowSide: cut ? THREE.DoubleSide : THREE.BackSide }); m.normalScale.set(1, 1); m.alphaToCoverage = !!glb.haar;
+    m.defines = { ...m.defines }; if (cut) m.defines.ZS_CUT = 1; if (glb.haar) m.defines.ZS_HAAR = 1; if (custom) m.defines.ZS_CUSTOM = 1; if (custom && fein) m.defines.ZS_FEIN = 1; m.onBeforeCompile = std(sh, own, cut, custom); m.customProgramCacheKey = () => 'zsChar' + (cut ? 1 : 0) + (custom ? 1 : 0) + (fein ? 1 : 0) + (glb.haar ? 1 : 0); return m;
   };
   const out = { opaque: mk(false), cut: mk(true), own, setNormal(on) { for (const m of [out.opaque, out.cut]) { const n = on ? glb.normal : null; if (m.normalMap !== n) { m.normalMap = n; m.needsUpdate = true; } } } };
   if (custom) {
@@ -218,11 +235,12 @@ export function makeMaterials(sh, glb, rig, { custom, normal, fein }) {
 }
 
 // Schattenmaterialien (Richtung/Spot: d, Punkt: p; c = mit Schnitt/Dither)
-export function makeDepth(sh) {
-  if (sh._depth) return sh._depth;
+export function makeDepth(sh, haar) {
+  if (sh._depth && !haar) return sh._depth;
   const mk = (M, cut) => { const m = new M(cut ? { side: THREE.DoubleSide } : {}); m.defines = { ...(m.defines || {}) }; if (cut) m.defines.ZS_CUT = 1;
-    m.onBeforeCompile = s => { s.uniforms.uBones = sh.uBones; s.uniforms.uNoise = sh.uNoise; patchVertex(s, false); s.fragmentShader = s.fragmentShader.replace('void main() {', DITHER + 'uniform sampler2D uNoise; varying vec2 zsUv; varying float vCut; varying float vOp;\nvoid main() {\n' + FCUT); }; m.customProgramCacheKey = () => 'zsDepth' + M.name + (cut ? 1 : 0); return m; };
-  return Object.defineProperty(sh, '_depth', { value: { d: mk(THREE.MeshDepthMaterial, 0), dc: mk(THREE.MeshDepthMaterial, 1), p: mk(THREE.MeshDistanceMaterial, 0), pc: mk(THREE.MeshDistanceMaterial, 1) }, enumerable: false })._depth;
+    m.onBeforeCompile = s => { s.uniforms.uBones = sh.uBones; s.uniforms.uNoise = sh.uNoise; if (haar) s.uniforms.uHaar = { value: haar }; patchVertex(s, false); s.fragmentShader = s.fragmentShader.replace('void main() {', DITHER + 'uniform sampler2D uNoise; varying vec2 zsUv; varying float vCut; varying float vOp;\n' + (haar ? 'uniform sampler2D uHaar;\n' : '') + 'void main() {\n' + (haar ? 'if (zsUv.x > .7495 && zsUv.y > .666 && zsUv.y < .917 && (zsUv.x < .875 ? texture2D(uHaar, zsUv, -1.).a < .5 || zsUv.y > .8333 : zsUv.y < .8333)) discard;\n' : '') + FCUT); }; m.customProgramCacheKey = () => 'zsDepth' + M.name + (cut ? 1 : 0) + (haar ? 'h' : ''); return m; };
+  const all = { d: mk(THREE.MeshDepthMaterial, 0), dc: mk(THREE.MeshDepthMaterial, 1), p: mk(THREE.MeshDistanceMaterial, 0), pc: mk(THREE.MeshDistanceMaterial, 1) }; if (haar) return all;
+  return Object.defineProperty(sh, '_depth', { value: all, enumerable: false })._depth;
 }
 
 // starre Teile mit demselben Sondenlicht

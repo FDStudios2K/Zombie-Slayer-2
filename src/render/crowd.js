@@ -1,14 +1,14 @@
 // Instanziertes Skinning: alle Knochenmatrizen in einer DataTexture (eine Zeile je Figur), ein Draw Call je Typ+LOD+Variante.
 import * as THREE from '../../vendor/three.module.js';
 import CHAR_ASSETS from '../../data/assets/chars.js';
-import { BONES, PARENT, LIMBS, LIMB_BONES, HOLDS, POSE_HOLD, rigOf } from '../../data/rigs.js';
+import { BONES, PARENT, LIMBS, LIMB_BONES, HOLDS, POSE_HOLD, GRIPS, FINGERS, rigOf } from '../../data/rigs.js';
 import { NB, Layer, UP, LOW, loadAnims, blend, qmul, qrot } from './anim.js';
 import { loadCharGlb, loadStaticGlb } from './charload.js';
 import { createRagdoll, stepRagdoll } from './ragdoll.js';
 import { extraSetup, extraFollow } from './anim.js';
 import { loadFein, makeMaterials, makeDepth, shared, PATTERNS } from './charmat.js';
 
-export const MAXB = 32, PAR = MAXB * 3, WID = PAR + 8;         // Texel je Zeile; MAXB auch in charmat.js (PARC)
+export const MAXB = 52, PAR = MAXB * 3, WID = PAR + 8;         // Texel je Zeile; MAXB auch in charmat.js (PARC)
 const ROWS = 168, BI = Object.fromEntries(BONES.map((b, i) => [b, i]));
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, D2R = Math.PI / 180;
 
@@ -35,9 +35,9 @@ export function createCrowd(G) {
     // Schulterpunkt in der Ruhepose
     T.sh = [0, 0, 0]; for (const i of [0, 1, 2]) for (let e = 0; e < 3; e++) T.sh[e] += glb.off[i * 3 + e]; T.sh[0] = 0; T.sh[1] += glb.off[5 * 3 + 1] + glb.off[6 * 3 + 1];
     T.limbs = {}; for (const l in LIMB_BONES) T.limbs[l] = LIMB_BONES[l].map(b => BI[b]);
-    T.cuts = glb.info.cuts || []; T.fing = [0, 0]; glb.extra.forEach((e, i) => { if (e.name === 'fingerL') T.fing[0] = NB + i; if (e.name === 'fingerR') T.fing[1] = NB + i; });
+    T.cuts = glb.info.cuts || []; T.fing = null; glb.extra.forEach((e, i) => { const k = /^f([LR])(\d)(\d)$/.exec(e.name); if (k) (T.fing || (T.fing = [[], []]))[k[1] === 'L' ? 0 : 1].push({ b: NB + i, f: +k[2], j: +k[3], ax: e.ax }); });
     T.fol = extraSetup(glb, BI); T.xfeet = glb.extra.map((e, i) => e.follow === 'footL' || e.follow === 'footR' ? { f: NB + i, k: glb.par[NB + i], y: -glb.ib[(NB + i) * 12 + 7] * .95 } : null).filter(Boolean);     // Zusatzfuesse: Knoechelhoehe
-    T.mats = makeMaterials(sh, glb, rig, { custom: !!o.custom, normal: quality().normalMaps !== false, fein: FEINAN }); if (FEINAN && o.custom) loadFein(sh); T.depth = makeDepth(sh);
+    T.mats = makeMaterials(sh, glb, rig, { custom: !!o.custom, normal: quality().normalMaps !== false, fein: FEINAN }); if (FEINAN && o.custom) loadFein(sh); T.depth = makeDepth(sh, glb.haar ? glb.map : null);
     for (const g of glb.lods) T.lods.push([mkMesh(g, T.mats.opaque, T.depth.d, T.depth.p, id), mkMesh(g, T.mats.cut, T.depth.dc, T.depth.pc, id)]);
     return T;
   }
@@ -161,10 +161,13 @@ export function createCrowd(G) {
     if (a.gnd) for (let i = 1; i < T.nb * 3; i += 3) a.x[i] += a.gnd;
     for (const e of T.xfeet) { const d = e.y - a.x[e.f * 3 + 1]; if (d > 0 && F.c && F.c.ground) { a.x[e.f * 3 + 1] += d; a.x[e.k * 3 + 1] += d * .5; } }
     if (T.rig.hand) longArms(a, T.rig, dt);
-    if (a.hold_ && !a.hold_.off) { holdWeapon(a, dt); if (T.fing[1]) { curl(a, 0, 1, a.lw * 1.1); curl(a, 1, -1, a.holdW * 1.35); } } else { if (a.full.c && POSE_HOLD[a.full.c.name]?.wrists) setWrists(a, POSE_HOLD[a.full.c.name].wrists); if (T.fing[1]) { curl(a, 0, 1, .28); curl(a, 1, -1, .28); } }
+    const F1 = T.fing; if (a.hold_ && !a.hold_.off) { holdWeapon(a, dt); if (F1) { const k = a.hold_.gp; fingers(a, 0, FINGERS[k.l === 'griff' || k.l === 'buegel' ? 'faust' : k.l], a.lw); fingers(a, 1, FINGERS[k.faust ? 'faust' : 'griff'], a.holdW); } } else { const ph = a.full.c && POSE_HOLD[a.full.c.name]; if (ph && ph.wrists) setWrists(a, ph.wrists); if (F1) { fingers(a, 0, FINGERS.offen, 1); fingers(a, 1, FINGERS[ph && ph.finger || 'offen'], 1); } }
   }
-  // Finger um den Griff schliessen
-  function curl(a, i, L, w) { const b = a.T.fing[i], h = i ? 12 : 8, off = a.T.off, x = a.x; axq(t4, 0, 0, 1, -L * w); qmul(a.g, b * 4, a.g, h * 4, t4, 0); qrot(x, b * 3, a.g, h * 4, off[b * 3], off[b * 3 + 1], off[b * 3 + 2]); for (let e = 0; e < 3; e++) x[b * 3 + e] += x[h * 3 + e]; }
+  // Fingerglieder beugen (Achsen aus dem Modell, Handraum), w = Anteil gegen die lockere Hand
+  function fingers(a, i, P, w) {
+    const h = i ? 12 : 8, off = a.T.off, x = a.x, g = a.g, N = FINGERS.offen;
+    for (const f of a.T.fing[i]) { const b = f.b, p = f.j ? b - 1 : h, n = N[f.f][f.j], o = b * 3; axq(t4, f.ax[0], f.ax[1], f.ax[2], (n + (P[f.f][f.j] - n) * w) * D2R); qrot(x, o, g, p * 4, off[o], off[o + 1], off[o + 2]); for (let e = 0; e < 3; e++) x[o + e] += x[p * 3 + e]; qmul(g, b * 4, g, p * 4, t4, 0); }
+  }
   // Bein ab: Huefte absenken gibt es nur beim Kriechen (GAME wechselt auf crawl); sonst leichtes Einknicken
   function legLoss(a) { if (a.full.c && a.full.c.name !== 'crawl') a.r[1] *= .97; }
 
@@ -208,9 +211,11 @@ export function createCrowd(G) {
   // Haltung fuer Clip und Griffart waehlen und den Oberkoerper eindrehen (vor der Vorwaertskinematik)
   function stance(a) {
     const h = a.hold_, cn = a.full.c ? a.full.c.name : '', k = cn + h.grip;
-    if (h.key !== k) { h.key = k; const P = POSE_HOLD[cn], H0 = HOLDS[h.grip] || HOLDS.rifle, o = P && (P[h.grip] || P.all); h.off = !!(P && P.off); h.posed = !!o; h.H = o ? { ...H0, ...o } : H0; }
-    if (h.off) return; const rw = a.readyW, e = rw * rw * (3 - 2 * rw), t = -(h.H.turn[1] + (h.H.turn[0] - h.H.turn[1]) * e) * D2R * a.holdW; if (!t) return;
-    addRot(a.q, 1, 0, 1, 0, t * .45); addRot(a.q, 2, 0, 1, 0, t * .55); addRot(a.q, 3, 0, 1, 0, -t * .45); addRot(a.q, 4, 0, 1, 0, -t * .45);
+    if (h.key !== k) { h.key = k; const id = (h.mesh.userData || {}).id, gp = h.gp = { ...GRIPS.std, ...GRIPS[id] }, gn = gp.as || h.grip, P = POSE_HOLD[cn], H0 = { ...(HOLDS[gn] || HOLDS.rifle), ...(gp.turn && { turn: gp.turn }) }, o = P && (P[gn] || P.all); h.off = !!(P && P.off); h.posed = !!o; h.H = o ? { ...H0, ...o } : H0; h.lp = gp.lp ? new THREE.Vector3(...gp.lp) : h.gl; h.back = gp.back ?? (h.mesh.userData || {}).back ?? .28; }
+    if (h.off) return; const rw = a.readyW, e = rw * rw * (3 - 2 * rw), t = -(h.H.turn[1] + (h.H.turn[0] - h.H.turn[1]) * e) * D2R * a.holdW;
+    if (t) { addRot(a.q, 1, 0, 1, 0, t * .45); addRot(a.q, 2, 0, 1, 0, t * .55); addRot(a.q, 3, 0, 1, 0, -t * .45); addRot(a.q, 4, 0, 1, 0, -t * .45); }
+    const c = (h.H.cheek || 0) * e * a.holdW; if (c) { addRot(a.q, 3, 1, 0, 0, .12 * c); addRot(a.q, 4, 1, 0, 0, .08 * c); addRot(a.q, 3, 0, 0, 1, .10 * c); addRot(a.q, 4, 0, 0, 1, .14 * c); }   // Wange an den Schaft
+    if (cn === 'run_p' || cn === 'sprint_p') addRot(a.q, 4, 1, 0, 0, .24);   // Blick geradeaus statt nach oben
   }
   function holdWeapon(a, dt) {
     const T = a.T, h = a.hold_, x = a.x, arm = T.arm, cn = a.full.c ? a.full.c.name : ''; if (h.off) return; const H = h.H;
@@ -221,30 +226,33 @@ export function createCrowd(G) {
     // Rahmen: Mitte zwischen den Schultern, Achsen aus yaw + Zielwinkel; gesenkt folgt er dem Brustkorb
     O.set((x[18] + x[30]) / 2, (x[19] + x[31]) / 2, (x[20] + x[32]) / 2);
     const up = a.upper.c, uw = up ? a.upper.w : 0, un = up ? up.name : '', ut = up ? a.upper.t / up.dur : 0; let py = a.ap, yw = a.ay, roll = 0, lx = 0, lz = 0, ly = 0;
-    if (un.startsWith('reload')) { const k = smooth(0, .12, ut) * (1 - smooth(.86, 1, ut)) * uw; py += .32 * k; yw += .30 * k; roll += .45 * k; ly -= .10 * k; }
+    if (un.startsWith('reload')) { const k = smooth(0, .12, ut) * (1 - smooth(.86, 1, ut)) * uw; py += (H.stock ? .20 : .32) * k; yw += .30 * k; roll += .45 * k; ly -= .10 * k; }
     if (un === 'melee_p') { const k = smooth(0, .25, ut) * (1 - smooth(.25, .42, ut)) * uw, j = smooth(.25, .42, ut) * (1 - smooth(.5, 1, ut)) * uw; yw += -.9 * k + .75 * j; lz += -.25 * k + .42 * j; roll += 1.1 * (j + k); }
     EU.set(-py + (1 - e) * H.pitch * D2R - a.rec * H.kick[1] * D2R, yw + (1 - e) * H.yaw * D2R, roll + (1 - e) * H.roll * D2R, 'YXZ'); WQ.setFromEuler(EU);
-    const am = H.aim, lo = H.low, br = Math.sin(time * 1.7 + a.seed * 6) * .006, bob = a.v > .4 ? Math.sin((a.full.t / (a.full.c ? a.full.c.dur : 1)) * Math.PI * 4) * .012 : 0;
-    W1.set(lo[0] + (am[0] - lo[0]) * e, lo[1] + (am[1] - lo[1]) * e + br + bob + ly, lo[2] + (am[2] - lo[2]) * e + lz - a.rec * H.kick[0]); // Griffpunkt in Armlaengen
-    EU.set(0, yw * .9, 0, 'YXZ'); QR.setFromEuler(EU); W1.multiplyScalar(arm).applyQuaternion(QR).add(O); if (e > 0) W1.y += Math.sin(py) * .2 * arm * e;
-    const s = 1 / a.scale; // Waffe behaelt echte Groesse
+    const br = Math.sin(time * 1.7 + a.seed * 6) * .006, bob = a.v > .4 ? Math.sin((a.full.t / (a.full.c ? a.full.c.dur : 1)) * Math.PI * 4) * .012 : 0;
+    EU.set(0, yw * .9, 0, 'YXZ'); QR.setFromEuler(EU); const s = 1 / a.scale; // Waffe behaelt echte Groesse
+    if (H.stock) { // Schaftende in die rechte Schultermulde (dreht mit dem Oberkoerper), Griff davor
+      const p0 = H.pocket[0], p1 = H.pocket[1], hs = T.height; W2.set(x[18] - x[30], 0, x[20] - x[32]).normalize(); W3.set(-W2.z, 0, W2.x); W1.set(x[30], x[31], x[32]).addScaledVector(W2, (p1[0] + (p0[0] - p1[0]) * e + (h.gp.px || 0)) * hs / 1.8).addScaledVector(W3, (p1[2] + (p0[2] - p1[2]) * e) * hs / 1.8 + (h.gp.px ? 0 : Math.max(0, .30 - h.back)));   // kurzer Schaft: Griff nie in der Weste
+      W1.y += (p1[1] + (p0[1] - p1[1]) * e) * hs / 1.8 + (br + bob) * arm; P2.set(0, -h.gp.y, h.back - a.rec * H.kick[0]).multiplyScalar(s).applyQuaternion(WQ); W1.add(P2); P2.set(lx, ly * .6, lz).multiplyScalar(arm).applyQuaternion(QR); W1.add(P2);
+    } else { const lo = H.low, am = H.aim || lo; W1.set(lo[0] + (am[0] - lo[0]) * e, lo[1] + (am[1] - lo[1]) * e + br + bob + ly, lo[2] + (am[2] - lo[2]) * e + lz - a.rec * H.kick[0]).multiplyScalar(arm).applyQuaternion(QR).add(O); if (e > 0) W1.y += Math.sin(py) * .2 * arm * e; } // Griffpunkt in Armlaengen
     WM.compose(W1, WQ, S1.set(s, s, s)); P1.copy(h.gr).applyMatrix4(WM);
     // rechte Hand: Finger nach vorn unten, Handflaeche nach links
-    W2.set(0, -.34, .94).applyQuaternion(WQ); W3.set(-1, .08, 0).applyQuaternion(WQ); const hl = .052 * T.height; P2.copy(P1).addScaledVector(W2, -hl).addScaledVector(W3, .012 * T.height);
-    Pole.fromArray(H.elbowR).applyQuaternion(QR); W2.negate(); ikArm(a, -1, P2, Pole, W2, W3, a.holdW);
+    const gp = h.gp, hs = T.height / 1.8, ra = gp.r * D2R; W2.set(.16, -Math.sin(ra), Math.cos(ra)).normalize().applyQuaternion(WQ); W3.set(-1, .10, .16).applyQuaternion(WQ); P2.copy(P1).addScaledVector(W2, -.084 * hs).addScaledVector(W3, .026 * hs);
+    Pole.fromArray(H.elbowR).applyQuaternion(QR); ikArm(a, -1, P2, Pole, P1.copy(W2).negate(), W3, a.holdW); P1.copy(h.gr).applyMatrix4(WM);
     // linke Hand: Vorderschaft / beim Nachladen zum Magazin und zur Weste / beim Werfen frei
     let lw = a.holdW; if (un === 'throw_p') lw *= 1 - uw * smooth(0, .1, ut) * (1 - smooth(.88, 1, ut));
     if (H.one) lw = 0; a.lw = lw; if (lw > .001 && !(a.mask & 4)) {
-      P1.copy(h.gl).applyMatrix4(WM);
+      P1.copy(h.lp).applyMatrix4(WM);
       if (un.startsWith('reload')) {
-        const k = uw, mag = W3.set(h.gr.x, h.gr.y - .06, h.gr.z + (h.grip === 'pistol' ? .02 : .16)).applyMatrix4(WM), belt = P2.set(.16 * T.height, -.36 * T.height, .10 * T.height).applyQuaternion(QR).add(O);
+        const k = uw, mag = W3.set(h.gr.x, h.gr.y - .06, h.gr.z + (h.grip === 'pistol' ? .02 : .16)).applyMatrix4(WM), belt = P2.set(.04 * T.height, -.35 * T.height, .125 * T.height).applyQuaternion(QR).add(O);
         const a1 = smooth(.06, .2, ut), b1 = smooth(.24, .42, ut), c1 = smooth(.48, .66, ut), d3 = smooth(.78, .94, ut); W2.copy(P1).lerp(mag, a1).lerp(belt, b1).lerp(mag, c1).lerp(P1, d3); P1.lerp(W2, k);
       }
-      if (h.grip === 'pistol') { W2.set(-.30, -.30, .90); W3.set(.75, .6, .2); } else { W2.set(-.62, .30, .72); W3.set(-.25, -.95, .1); } // Fingerrichtung, Handruecken
-      W2.normalize().applyQuaternion(WQ); W3.applyQuaternion(WQ); P1.addScaledVector(W2, -hl * .95).addScaledVector(W3, (h.grip === 'pistol' ? .018 : .004) * T.height);
-      if (h.gl.z > .12) { // Arm zu kurz: Hand am Schaft entlang zurueck, bis sie wirklich anliegt (nie frei in der Luft)
+      const l = gp.l, wd = gp.w * s + .016 * hs; // Fingerrichtung, Handruecken, Abstand der Handflaeche
+      if (l === 'stuetz') { W2.set(-.42, -.30, .86); W3.set(.80, .35, .42); } else if (l === 'griff') { W2.set(-.22, -.10, .96); W3.set(1, .05, .22); } else if (l === 'buegel') { W2.set(-.90, -.35, .20); W3.set(.30, .95, 0); } else { W2.set(-.74, -.34, .58); W3.set(.52, -.85, .10); }
+      W2.normalize().applyQuaternion(WQ); W3.normalize().applyQuaternion(WQ); P1.addScaledVector(W2, -(l === 'schaft' ? .076 : .084) * hs).addScaledVector(W3, l === 'schaft' ? .014 * hs : l === 'stuetz' ? .045 * hs : wd);
+      if (l === 'schaft' && h.lp.z > .12) { // Arm zu kurz: Hand am Schaft entlang zurueck, bis sie wirklich anliegt (nie frei in der Luft)
         const R = T.arm * .975, D = d1.set(0, 0, 1).applyQuaternion(WQ), v = d2.set(P1.x - x[18], P1.y - x[19], P1.z - x[20]), vd = v.dot(D), c = v.lengthSq() - R * R;
-        if (c > 0) P1.addScaledVector(D, -Math.min(vd - Math.sqrt(Math.max(0, vd * vd - c)), (h.gl.z - .12) * s));
+        if (c > 0) P1.addScaledVector(D, -Math.min(vd - Math.sqrt(Math.max(0, vd * vd - c)), (h.lp.z - .12) * s));
       }
       Pole.fromArray(H.elbowL).applyQuaternion(QR); ikArm(a, 1, P1, Pole, W2, W3, lw);
     }
@@ -259,7 +267,7 @@ export function createCrowd(G) {
     for (let i = 0; i < T.nb; i++) {
       const q = i * 4, X = g[q], Y = g[q + 1], Z = g[q + 2], W = g[q + 3], k = i * 12, o = o0 + i * 12;
       // Staerke quer zum Knochen: Arme x laengs, sonst y laengs
-      const arm = i >= 6 && i <= 8 || i >= 10 && i <= 12, hd = i === 3 || i === 4; let ty = th, tx = th, tz = th; if (arm) tx = bs; else if (i < 21) ty = bs; if (hd || i === 8 || i === 12) tx = ty = tz = bs * (1 + (a.thick - 1) * .25);
+      const arm = i >= 6 && i <= 8 || i >= 10 && i <= 12, hd = i === 3 || i === 4; let ty = th, tx = th, tz = th; if (arm) tx = bs; else if (i < 21) ty = bs; if (hd || i === 8 || i === 12 || i >= 21 && T.fing) tx = ty = tz = bs * (1 + (a.thick - 1) * .25);
       const r00 = (1 - 2 * (Y * Y + Z * Z)) * tx, r01 = 2 * (X * Y - Z * W) * ty, r02 = 2 * (X * Z + Y * W) * tz, r10 = 2 * (X * Y + Z * W) * tx, r11 = (1 - 2 * (X * X + Z * Z)) * ty, r12 = 2 * (Y * Z - X * W) * tz, r20 = 2 * (X * Z - Y * W) * tx, r21 = 2 * (Y * Z + X * W) * ty, r22 = (1 - 2 * (X * X + Y * Y)) * tz;
       const tx0 = x[i * 3], ty0 = x[i * 3 + 1], tz0 = x[i * 3 + 2];
       for (let c = 0; c < 4; c++) {
@@ -350,7 +358,7 @@ export function createCrowd(G) {
       const a = new Actor(T, id, o); if (o.pos) a.pos.copy(o.pos); actors.push(a); return a;
     },
     update(dt) {
-      time += dt; sh.uTime.value = time; const Qy = quality(), l0 = Qy.lod0 ?? 9, l1 = Qy.lod1 ?? 18, cam = G.camera, pr = G.level && G.level.probe; dMin = 1e9; dMax = -1;
+      time += dt; sh.uTime.value = time; sh.uFigK.value = G.level ? .58 : 1; const Qy = quality(), l0 = Qy.lod0 ?? 9, l1 = Qy.lod1 ?? 18, cam = G.camera, pr = G.level && G.level.probe; dMin = 1e9; dMax = -1;
       if (pr && pr.tex) { sh.uProbe.value = pr.tex; sh.uProbeBox.value.set(pr.min.x, pr.min.y, pr.size.x, pr.size.y); sh.uProbeK.value = pr.scale ?? pr.intensity ?? 1; } else { sh.uProbeK.value = 0; }
       for (const T of types.values()) for (const L of T.lods) { L[0].n = 0; L[1].n = 0; }
       if (cam) { cam.updateMatrixWorld(); PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FR.setFromProjectionMatrix(PM, cam.coordinateSystem); }
