@@ -109,7 +109,7 @@ export function createGfx(G, canvas) {
   const BACK = new THREE.Matrix4().makeScale(-1, 1, 1), MIR = new THREE.Matrix4().makeScale(1, -1, 1);
   function reflection() {
     rcam.projectionMatrix.copy(camera.projectionMatrix); rcam.projectionMatrixInverse.copy(camera.projectionMatrixInverse); rcam.near = camera.near; rcam.far = camera.far; rcam.matrixAutoUpdate = false; rcam.matrixWorldAutoUpdate = false;
-    rcam.matrixWorld.multiplyMatrices(MIR, camera.matrixWorld).multiply(BACK); rcam.matrixWorldInverse.copy(rcam.matrixWorld).invert(); rcam.layers.set(0); U.uRefl.value = blackTex; renderer.setRenderTarget(refl); renderer.clear(); renderer.render(scene, rcam); U.uRefl.value = refl.texture;
+    rcam.matrixWorld.multiplyMatrices(MIR, camera.matrixWorld).multiply(BACK); rcam.matrixWorldInverse.copy(rcam.matrixWorld).invert(); rcam.layers.set(0); U.uRefl.value = blackTex; renderer.setRenderTarget(refl); renderer.clear(); if (level && level.setLite) level.setLite(1); renderer.render(scene, rcam); if (level && level.setLite) level.setLite(0); U.uRefl.value = refl.texture;
   }
   function frame(dt, raw) {
     const t0 = performance.now(); renderer.info.reset(); U.uTime.value += dt; cam.update(Math.min(raw, .05)); U.uNF.value.set(camera.near, camera.far);

@@ -8,10 +8,25 @@ Alle fremden Dateien im Spiel dürfen weitergegeben werden. Die Quellen mit Pfli
 | Schriften in `src/ui/fonts.js` | Gidole, Barlow Condensed | SIL Open Font License 1.1, siehe `css/SCHRIFTEN-LIZENZ.txt` |
 | Bewegungen in `assets/anims/` | CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, gefördert von der NSF (EIA-0196217), bearbeitet | frei nutzbar, ohne Einschränkung |
 | Texturen in `assets/tex/` | Poly Haven, ambientCG (Liste unten), der Rest selbst erzeugt | CC0 1.0 |
-| Figuren, Symbol, einzelne Texturen | mit Leonardo.Ai erzeugt und bearbeitet | eigene Erzeugnisse |
+| Spielfiguren `assets/chars/p_*` | Microsoft Rocketbox Avatar Library, github.com/microsoft/Microsoft-Rocketbox, Copyright (c) 2020 Microsoft, bearbeitet | MIT, Text unten |
+| 17 Waffen und Wurfgeschosse in `assets/weapons/hd/`, Kampfhelm, Gasmaske | Sint 3D von Sint.fyi, github.com/inhabitants/sint-3d, bearbeitet (Namen der Vorlagen in `data/assets/weapons_hd.js`) | CC BY 4.0 |
+| Tesla- und Tscherenkow-Waffe in `assets/weapons/hd/` | AAA Weapon Pack von Jaineil Rana (Jaking Company), github.com/jaineil32624/AAA-Weapon-Pack, bearbeitet | CC BY 4.0 |
+| Pistole P8 und Machete in `assets/weapons/hd/` | Poly Haven | CC0 1.0 |
+| Hautstruktur in `assets/chars/fein.webp` | "Infinite, 3D Head Scan" von Lee Perry-Smith, bearbeitet | CC BY 3.0 |
+| Menüraum | Poly Haven, Peppermint Powerplant | CC0 1.0 |
+| Gegner, Symbol, einzelne Texturen | mit Leonardo.Ai erzeugt und bearbeitet | eigene Erzeugnisse |
 | Töne in `assets/sfx/` | Liste unten | CC0 1.0, CC BY 3.0, CC BY 4.0 |
 
 Lizenztexte: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.de), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.de)
+
+## MIT-Lizenz der Spielfiguren
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ## Töne
 Alle Aufnahmen wurden geschnitten, gefiltert, in der Tonhoehe veraendert, geschichtet und neu gemischt. Nur CC0, gemeinfrei und CC BY; nichts mit NC/ND/SA, nichts aus kommerziellen Spielen. Musik, Stinger, Drones, Tscherenkow-Strahl, Tesla-Entladung und Huelsenklang sind selbst synthetisiert.

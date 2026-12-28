@@ -309,7 +309,6 @@ export function attachAudioEvents(G) {
     for (const h of traps.values()) h.set();
     if (heli) { helT += .2; if (helS === 'leave') { helP.x += 5; heli.set(helP, Math.max(0, 1 - helT / 9)); if (helT > 9) { heli.stop(1); heli = null; } } else { const k = clamp(helT / 9, 0, 1); heli.set({ x: helP.x - 70 * (1 - k), z: helP.z }, 1); } }
     if (held.idle) held.idle.set(null, held.h ? .2 : 1);
-    if (p.stamina < 12 && Math.random() < .12) P(woman() ? 'atem_w' : 'atem_m');
     if (Math.random() < .006) P(Math.random() < .5 ? 'metall_knarren' : 'tropfen', { x: p.pos.x + (Math.random() - .5) * 30, z: p.pos.z + (Math.random() - .5) * 20 });
     if (Zc.outdoor && Math.random() < .002) P('donner');
   }

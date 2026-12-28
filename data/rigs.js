@@ -16,7 +16,7 @@ export const HOLDS = {
 
 // Menueposen mit Waffe: ueberschreiben die gesenkte Haltung, je Griffart. one = nur rechte Hand, off = Waffe ausblenden, Arme aus dem Clip
 export const POSE_HOLD = {
-  pose_menu: { rifle: { low: [-.26, -.60, .50], pitch: -34, yaw: 52, roll: -14, turn: [0, 14] }, heavy: { low: [-.24, -.62, .48], pitch: -8, yaw: 44, turn: [0, 26] } },
+  pose_menu: { pistol: { low: [-.35, -.93, .37], pitch: 56, yaw: 8, roll: 0, turn: [0, 0], one: true, elbowR: [-.45, -.4, -.9] }, rifle: { low: [-.26, -.60, .50], pitch: -34, yaw: 52, roll: -14, turn: [0, 14] }, heavy: { low: [-.24, -.62, .48], pitch: -8, yaw: 44, turn: [0, 26] } },
   pose_bereit: { rifle: { low: [-.22, -.40, .54], pitch: 24, yaw: 44, turn: [0, 30] } },
   pose_schulter: { all: { low: [-.40, -.16, .50], pitch: -148, yaw: 4, roll: 0, turn: [0, 0], one: true, elbowR: [-.6, -.8, -.3] } },
   pose_sieg: { all: { low: [-.56, .22, .50], pitch: -72, yaw: 10, roll: 0, turn: [0, 0], one: true, elbowR: [-.9, -.2, .1] } },

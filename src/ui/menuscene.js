@@ -9,26 +9,22 @@ function noiseCanvas(w, h, draw) { const c = document.createElement('canvas'); c
 function tex(c, rx = 1, ry = 1, srgb = true) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
 let sd = 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 
-function concrete(g, w, h) {
-  g.fillStyle = '#6d6c64'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 260; i++) { const x = R() * w, y = R() * h, r = 20 + R() * 120, q = g.createRadialGradient(x, y, 0, x, y, r), d = R() < .55; q.addColorStop(0, d ? `rgba(38,38,34,${.05 + R() * .1})` : `rgba(150,146,130,${.03 + R() * .06})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; for (const dx of [0, -w, w]) { g.setTransform(1, 0, 0, 1, dx, 0); g.fillRect(x - r, y - r, r * 2, r * 2); } g.setTransform(1, 0, 0, 1, 0, 0); }
-  const im = g.getImageData(0, 0, w, h), d = im.data; for (let i = 0; i < d.length; i += 4) { const n = (R() - .5) * 20 - (R() < .002 ? 40 : 0); d[i] += n; d[i + 1] += n; d[i + 2] += n; } g.putImageData(im, 0, 0);
-  g.strokeStyle = 'rgba(20,20,18,.65)'; g.lineWidth = 3; for (let y = 0; y <= h; y += h / 4) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } for (let x = 0; x <= w; x += w / 2) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
-  g.fillStyle = 'rgba(18,18,16,.8)'; for (let x = w / 8; x < w; x += w / 4) for (let y = h / 8; y < h; y += h / 4) { g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); }
-  for (let i = 0; i < 34; i++) { const x = R() * w, y = (Math.floor(R() * 4) * h) / 4, l = 40 + R() * 210, q = g.createLinearGradient(0, y, 0, y + l), a = .1 + R() * .28; q.addColorStop(0, R() < .4 ? `rgba(86,48,22,${a})` : `rgba(18,18,15,${a})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x, y, 2 + R() * 12, l); }
+// Raum: Foto einer stillgelegten Kraftwerkshalle (Poly Haven, CC0) als Hintergrund, davor echter Betonboden. Umgebungslicht aus derselben Halle.
+const loadImg = url => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+function pixels(im, x, y, w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, x, y, w, h, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data; c.width = c.height = 1; return d; }
+// *_n.webp der Karte (Normal X | Normal Y / Rauheit | Höhe) -> Normal- und Rauheitstextur
+async function floorMaps(name) {
+  const [c, n] = await Promise.all([loadImg(`./assets/tex/${name}_c.webp`), loadImg(`./assets/tex/${name}_n.webp`)]), s = n.naturalWidth / 2, X = pixels(n, 0, 0, s, s), Y = pixels(n, s, 0, s, s), Q = pixels(n, 0, s, s, s), N = new Uint8Array(s * s * 4), O = new Uint8Array(s * s * 4);
+  for (let i = 0; i < N.length; i += 4) { N[i] = X[i]; N[i + 1] = 255 - Y[i]; N[i + 2] = 230; N[i + 3] = O[i + 3] = 255; O[i] = 255; O[i + 1] = Q[i]; }
+  const mk = d => { const t = new THREE.DataTexture(d, s, s, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; return t; }, C = new THREE.Texture(c); C.colorSpace = THREE.SRGBColorSpace; C.flipY = false;
+  return [C, mk(N), mk(O)].map(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; t.needsUpdate = true; return t; });
 }
-function floorTex(g, w, h) {
-  concrete(g, w, h); g.fillStyle = 'rgba(24,30,28,.45)'; g.fillRect(0, 0, w, h);
-}
-function roughTex(g, w, h) {                                    // dunkel = nass
-  g.fillStyle = '#b9b9b9'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 26; i++) { const x = R() * w, y = R() * h, r = 30 + R() * 130, q = g.createRadialGradient(x, y, r * .3, x, y, r); q.addColorStop(0, 'rgba(18,18,18,.85)'); q.addColorStop(.75, 'rgba(40,40,40,.5)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.save(); g.translate(x, y); g.scale(1, .5 + R() * .4); g.translate(-x, -y); g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); }
-}
-function sign(g, w, h) {
-  g.fillStyle = '#c9a227'; g.fillRect(0, 0, w, h); g.strokeStyle = '#141310'; g.lineWidth = 12; g.strokeRect(14, 14, w - 28, h - 28);
-  g.translate(w / 2, h * .4); g.fillStyle = '#141310'; g.beginPath(); g.arc(0, 0, 16, 0, 7); g.fill(); for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 90, -Math.PI / 2 - .52 + i * 2.094, -Math.PI / 2 + .52 + i * 2.094); g.arc(0, 0, 27, -Math.PI / 2 + .52 + i * 2.094, -Math.PI / 2 - .52 + i * 2.094, true); g.fill(); }
-  g.setTransform(1, 0, 0, 1, 0, 0); g.font = '600 46px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.fillText('Kontrollbereich', w / 2, h * .8); g.font = '500 32px "Barlow Condensed",sans-serif'; g.fillText('Zutritt nur mit Dosimeter', w / 2, h * .9);
-  g.globalCompositeOperation = 'multiply'; for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(70,45,20,${R() * .3})`; g.beginPath(); g.arc(R() * w, R() * h, R() * 40, 0, 7); g.fill(); }
+async function envMap() { // env_*.png: Wert = (rgb * a)² * 64
+  const r = await fetch('./assets/tex/env_halle.png').then(r => r.blob()), im = await createImageBitmap(r, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), w = im.width, h = im.height, c = document.createElement('canvas'); c.width = w; c.height = h; const gl = c.getContext('webgl2', { premultipliedAlpha: false });
+  // über WebGL auslesen: eine 2D-Leinwand würde mit Alpha multiplizieren und runden
+  const t = gl.createTexture(), f = gl.createFramebuffer(), d = new Uint8Array(w * h * 4); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.getExtension('WEBGL_lose_context')?.loseContext();
+  const o = new Float32Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = (y * w + x) * 4, q = ((h - 1 - y) * w + x) * 4, a = d[p + 3] / 65025; for (let e = 0; e < 3; e++) o[q + e] = (d[p + e] * a) ** 2 * 64; o[q + 3] = 1; }
+  const T = new THREE.DataTexture(o, w, h, THREE.RGBAFormat, THREE.FloatType); T.mapping = THREE.EquirectangularReflectionMapping; T.minFilter = T.magFilter = THREE.LinearFilter; T.needsUpdate = true; return T;
 }
 
 // Einfache Gliederpuppe, solange die echten Figuren nicht geladen sind
@@ -46,29 +42,22 @@ export function createMenuScene(G) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#070908'); scene.fog = new THREE.Fog('#0d1210', 7, 19);
   const camera = new THREE.PerspectiveCamera(26, 16 / 9, .1, 40);
   // --- Raum ---
-  const wallT = tex(noiseCanvas(1024, 1024, concrete), 3.5, 1.35), flT = tex(noiseCanvas(1024, 1024, floorTex), 5, 5), flR = tex(noiseCanvas(512, 512, roughTex), 2, 2, false);
-  const wallM = new THREE.MeshStandardMaterial({ map: wallT, roughness: .93 }), floorM = new THREE.MeshStandardMaterial({ map: flT, roughnessMap: flR, roughness: 1, metalness: .05, color: '#8d948f' });
-  const metal = new THREE.MeshStandardMaterial({ color: '#3b4440', roughness: .5, metalness: .65 }), dark = new THREE.MeshStandardMaterial({ color: '#15191a', roughness: .6, metalness: .5 }), rust = new THREE.MeshStandardMaterial({ color: '#5a4030', roughness: .85, metalness: .3 });
   const add = (g, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.receiveShadow = true; scene.add(o); return o; };
-  add(new THREE.PlaneGeometry(24, 24), floorM, 0, 0, 0, -Math.PI / 2); add(new THREE.PlaneGeometry(22, 5), wallM, 0, 2.5, -4.6); add(new THREE.PlaneGeometry(14, 5), wallM, -7.2, 2.5, 0, 0, Math.PI / 2); add(new THREE.PlaneGeometry(14, 5), wallM, 7.2, 2.5, 0, 0, -Math.PI / 2);
-  // Schott mit Handrad
-  add(new THREE.BoxGeometry(3.1, 3.4, .3), metal, 1.7, 1.7, -4.5); add(new THREE.BoxGeometry(2.45, 2.85, .22), dark, 1.7, 1.55, -4.32); add(new THREE.BoxGeometry(2.3, 2.7, .16), metal, 1.7, 1.55, -4.22);
-  add(new THREE.TorusGeometry(.42, .035, 10, 36), rust, 1.7, 1.55, -4.02); for (let i = 0; i < 3; i++) add(new THREE.CylinderGeometry(.02, .02, .82, 8), rust, 1.7, 1.55, -4.02, 0, 0, i * Math.PI / 3); add(new THREE.CylinderGeometry(.09, .09, .16, 16), rust, 1.7, 1.55, -4.06, Math.PI / 2);
-  for (const y of [.5, 2.6]) for (const x of [.42, 2.98]) add(new THREE.BoxGeometry(.34, .16, .16), rust, x, y, -4.1);
-  // Rohre, Kabeltrasse, Schrank
-  for (const [y, r, m] of [[3.55, .16, metal], [3.95, .1, rust], [4.2, .07, metal]]) add(new THREE.CylinderGeometry(r, r, 22, 14), m, 0, y, -4.15, 0, 0, Math.PI / 2);
-  for (const x of [-4.6, -4.25]) add(new THREE.CylinderGeometry(.09, .09, 5, 12), x < -4.5 ? rust : metal, x, 2.5, -4.35);
-  for (let i = 0; i < 3; i++) { add(new THREE.BoxGeometry(.78, 2.1, .6), metal, -3.1 + i * .82, 1.05, -4.2); add(new THREE.BoxGeometry(.6, .5, .02), dark, -3.1 + i * .82, 1.62, -3.89); }
-  const sg = add(new THREE.PlaneGeometry(.66, .84), new THREE.MeshStandardMaterial({ map: tex(noiseCanvas(400, 512, sign)), roughness: .7, metalness: .2 }), -.42, 2.0, -4.58); sg.position.z = -4.57;
-  const lampM = new THREE.MeshBasicMaterial({ color: '#ffdca6' }), redM = new THREE.MeshBasicMaterial({ color: '#d4301c' }), ambM = new THREE.MeshBasicMaterial({ color: '#dd9a2e' });
-  add(new THREE.BoxGeometry(1.3, .05, .12), lampM, -2.3, 3.15, -4.4); add(new THREE.SphereGeometry(.05, 12, 8), redM, 3.45, 2.75, -4.4); for (let i = 0; i < 5; i++) add(new THREE.SphereGeometry(.018, 8, 6), i === 3 ? redM : ambM, -3.28 + i * .4, 1.95, -3.88);
+  const ZB = -7, BW = 12.6, backM = new THREE.MeshBasicMaterial({ color: 0, fog: false }), back = add(new THREE.PlaneGeometry(BW, BW * 9 / 16), backM, 0, 1.45, ZB);
+  const floorM = new THREE.MeshStandardMaterial({ color: '#000', roughness: 1, metalness: 0, transparent: true, depthWrite: false });
+  floorM.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 vF;\nvoid main() {\nvF = position.xy;'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec2 vF;\nvoid main() {').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a *= smoothstep(1., .35, length(vF * vec2(.17, .30)));'); };
+  const floor = add(new THREE.PlaneGeometry(16, 12), floorM, 0, 0, 0, -Math.PI / 2); floor.renderOrder = 1;
+  loadImg('./assets/tex/menue_halle.webp').then(im => { const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; backM.map = t; backM.color.set('#fff'); backM.needsUpdate = true; }).catch(() => { });
+  floorMaps('beton').then(([c, n, r]) => { for (const t of [c, n, r]) t.repeat.set(16 / 2.4, 12 / 2.4); floorM.map = c; floorM.normalMap = n; floorM.roughnessMap = r; floorM.normalScale.set(1.1, 1.1); floorM.color.set('#83867f'); floorM.needsUpdate = true; }).catch(() => { });
+  let env = null, envRT = null; envMap().then(t => { env = t; }).catch(e => console.warn('[Menü] Umgebungslicht', e)); scene.environmentIntensity = .34; scene.environmentRotation.y = 2.2;
   // --- Licht ---
-  scene.add(new THREE.HemisphereLight('#a9b9bb', '#3a332a', 1.1));
-  const key = new THREE.SpotLight('#ffe3bd', 130, 12, .46, .75, 2); key.position.set(-2.3, 3.9, 3.1); key.target.position.set(0, 1, 0); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = 1.5; key.shadow.camera.far = 9; key.shadow.bias = -.0006; key.shadow.normalBias = .02; key.shadow.radius = 4; scene.add(key, key.target);
-  const rim = new THREE.SpotLight('#9fc4d6', 95, 11, .5, .8, 2); rim.position.set(2.7, 2.9, -2.9); rim.target.position.set(0, 1.25, 0); scene.add(rim, rim.target);
-  const rim2 = new THREE.SpotLight('#ffb668', 40, 9, .55, .9, 2); rim2.position.set(-2.8, 2.2, -2.6); rim2.target.position.set(0, 1.2, 0); scene.add(rim2, rim2.target);
-  const fill = new THREE.PointLight('#d6d8d0', 17, 9, 2); fill.position.set(.9, 1.75, 3.4); scene.add(fill);
-  const wl = new THREE.PointLight('#ffcf94', 9, 6, 2); wl.position.set(-2.3, 2.9, -3.7); scene.add(wl); const rl = new THREE.PointLight('#ff3a20', 2.2, 4, 2); rl.position.set(3.45, 2.75, -4); scene.add(rl); const dl = new THREE.PointLight('#b9d0cf', 16, 6, 2); dl.position.set(2.6, 2.7, -2.6); scene.add(dl);
+  // warme Lampe von links oben, kalter Mondschein als Kante von hinten rechts, Notlicht rot; das Gesicht bleibt unter Vollweiß
+  scene.add(new THREE.HemisphereLight('#8fa6b4', '#2a2520', .22));
+  const key = new THREE.SpotLight('#ffd9ac', 62, 12, .46, .8, 2); key.position.set(-2.5, 3.5, 3.0); key.target.position.set(0, 1, 0); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.camera.near = 1.5; key.shadow.camera.far = 9; key.shadow.bias = -.0004; key.shadow.normalBias = .012; key.shadow.radius = 3; scene.add(key, key.target);
+  const rim = new THREE.SpotLight('#9cc6e6', 95, 11, .5, .8, 2); rim.position.set(2.7, 2.9, -2.9); rim.target.position.set(0, 1.25, 0); rim.castShadow = true; rim.shadow.mapSize.set(1024, 1024); rim.shadow.camera.near = 1; rim.shadow.camera.far = 8; rim.shadow.bias = -.0006; rim.shadow.normalBias = .015; rim.shadow.radius = 3; scene.add(rim, rim.target);
+  const rim2 = new THREE.SpotLight('#ffb068', 34, 9, .55, .9, 2); rim2.position.set(-2.8, 2.2, -2.6); rim2.target.position.set(0, 1.2, 0); scene.add(rim2, rim2.target);
+  const fill = new THREE.PointLight('#b9cbd6', 3.4, 9, 2); fill.position.set(1.6, 1.5, 3.2); scene.add(fill);
+  const rl = new THREE.PointLight('#ff3a20', 2.2, 5, 2); rl.position.set(2.4, 1.5, -1.6); scene.add(rl);
   // Lichtkegel + Staub
   const cone = new THREE.Mesh(new THREE.CylinderGeometry(.12, 1.7, 4.4, 40, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec3 n;varying vec3 v;varying float y;void main(){y=uv.y;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}',
@@ -84,14 +73,14 @@ export function createMenuScene(G) {
   const lens = new THREE.Mesh(new THREE.SphereGeometry(.024, 12, 8), new THREE.MeshBasicMaterial()); lens.position.copy(beam.position); const las = new THREE.Mesh(new THREE.CylinderGeometry(.0035, .0035, 5, 6).rotateX(Math.PI / 2).translate(-.05, 1.3, 2.75), new THREE.MeshBasicMaterial({ transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false })); const rigV = [bc, lens, las]; rig.add(...rigV); let lampOn = false; for (const o of rigV) o.visible = false;
 
   // --- Figur ---
-  const spin = new THREE.Group(); scene.add(spin); let dummy = mannequin(); spin.add(dummy);
+  const spin = new THREE.Group(); scene.add(spin); let dummy = mannequin(); spin.add(dummy); spin.visible = false; // Ersatzfigur nur, wenn das Modell nicht geladen werden kann
   let actor = null, cfg = null, char = '', loading = '', parent = null, active = false, t = 0, disposed = false, weapon = null, wGrip = 'rifle', clip = '';
   let yaw = .35, yawT = .35, vy = 0, frameT = 0, frame = 0, zone = 'full', zoom = 1;
   const cur = { h: .53, dist: 4.3 }, tgt = { h: .53, dist: 4.3 }, V = new THREE.Vector3();
 
   async function ensure(id) {
     if (!G.crowd?.load || loading === id || (actor && char === id)) return; loading = id;
-    try { await G.crowd.load([id], { hi: true }); } catch (e) { console.warn('[Menü] Figur', id, e); loading = ''; return; }
+    try { await G.crowd.load([id], { hi: true }); } catch (e) { console.warn('[Menü] Figur', id, e); loading = ''; spin.visible = !actor; return; }
     if (disposed || loading !== id) return; loading = '';
     if (G.crowd.has && !G.crowd.has(id) && !G.crowd.has(id + ':hi')) return;         // noch kein Modell vorhanden
     if (actor) actor.remove(); actor = active ? G.crowd.spawn(id, { hi: true }) : null; char = id;
@@ -111,7 +100,7 @@ export function createMenuScene(G) {
     enter() { if (active) return; active = true; if (G.crowd?.root) { parent = G.crowd.root.parent; scene.add(G.crowd.root); } char = ''; if (cfg) ensure(cfg.char); },
     // Nur Posen anbieten, für die es einen eigenen Clip gibt (Platzhalterfigur: alle)
     hasPose: id => id === 'stand' || id === 'bereit' || !G.crowd?.clipInfo || !!G.crowd.clipInfo((POSE[id] || [])[0]),
-    leave() { if (!active) return; active = false; if (actor) { actor.remove(); actor = null; } char = loading = ''; spin.visible = true; if (G.crowd?.root && parent) parent.add(G.crowd.root); parent = null; },
+    leave() { if (!active) return; active = false; if (actor) { actor.remove(); actor = null; } char = loading = ''; if (G.crowd?.root && parent) parent.add(G.crowd.root); parent = null; },
     setCfg(c) {
       cfg = c; const Z = dummy.userData.zones, base = CHARACTERS[c.char].zones; for (const k in Z) Z[k].color.set(c.zones[k] || base[k]);
       const b = 1 + .09 * c.body.build, s = CHARACTERS[c.char].height / 1.84 * c.body.height; dummy.scale.set(b * s * (c.char === 'p_einsatz' ? .92 : 1), s, b * s);
@@ -137,18 +126,19 @@ export function createMenuScene(G) {
       const H = cfg ? CHARACTERS[cfg.char].height * cfg.body.height : 1.8, y = cur.h * H, { w, h } = G.view, asp = w / h;
       if (camera.aspect !== asp) camera.aspect = asp; const br = Math.sin(t * .6) * .008; camera.position.set(Math.sin(t * .17) * .05, y + .16 + cur.dist * .035 + br, cur.dist); V.set(0, y, 0); camera.lookAt(V);
       camera.setViewOffset(w, h, -frame * w, -h * .062, w, h); camera.updateProjectionMatrix();
-      const fl = Math.sin(t * 13) + Math.sin(t * 7.3) > 1.72 ? .35 : 1; wl.intensity = 22 * fl; lampM.color.setRGB(1 * fl, .8 * fl, .52 * fl); rl.intensity = 1.2 + Math.sin(t * 2.4) * 1; redM.color.setRGB(.35 + .5 * (.5 + Math.sin(t * 2.4) * .5), .09, .05);
+      const fl = Math.sin(t * 13) + Math.sin(t * 7.3) > 1.72 ? .35 : 1; if (backM.map) backM.color.setScalar(.92 + .08 * fl); rl.intensity = 1.6 + Math.sin(t * 2.4) * 1.3;
       const a = dg.attributes.position.array; for (let i = 0; i < N; i++) { a[i * 3 + 1] += dt * (.02 + (i % 7) * .004); a[i * 3] += Math.sin(t * .3 + i) * dt * .03; if (a[i * 3 + 1] > 3.2) a[i * 3 + 1] = 0; } dg.attributes.position.needsUpdate = true;
       if (actor) { actor.yaw = yaw; const c = G.camera, l = G.level; G.camera = camera; G.level = null; try { G.crowd.update(dt); } finally { G.camera = c; G.level = l; } }
     },
     render(renderer) {                                          // eigenes MSAA-Ziel, dann Ausgabe mit Tonwertkurve, Vignette, Korn
       const o = { tm: renderer.toneMapping, ex: renderer.toneMappingExposure, sm: renderer.shadowMap.enabled, sa: renderer.shadowMap.autoUpdate, ac: renderer.autoClear };
       renderer.getDrawingBufferSize(V2); { const k = Math.sqrt(1.9e6 / (V2.x * V2.y)); if (k < 1 && navigator.maxTouchPoints > 1) V2.multiplyScalar(k).round(); } if (!rt || rt.width !== V2.x || rt.height !== V2.y) { rt?.dispose(); rt = new THREE.WebGLRenderTarget(V2.x, V2.y, { type: THREE.HalfFloatType, samples: 4 }); out.uniforms.t.value = rt.texture; }
+      if (env) { const g = new THREE.PMREMGenerator(renderer); envRT = g.fromEquirectangular(env); g.dispose(); env.dispose(); env = null; scene.environment = envRT.texture; }
       renderer.autoClear = true; renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = true; renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null);
       renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2; out.uniforms.s.value = t % 10; renderer.render(outScene, outCam);
       renderer.toneMapping = o.tm; renderer.toneMappingExposure = o.ex; renderer.shadowMap.enabled = o.sm; renderer.shadowMap.autoUpdate = o.sa; renderer.autoClear = o.ac;
     },
-    dispose() { disposed = true; api.leave(); rt?.dispose(); scene.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); },
+    dispose() { disposed = true; api.leave(); rt?.dispose(); envRT?.dispose(); scene.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); },
   };
   return api;
 }

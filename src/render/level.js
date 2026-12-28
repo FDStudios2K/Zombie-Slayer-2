@@ -47,22 +47,29 @@ function arrayTex(data, w, h, n, { srgb = false, format = THREE.RGBAFormat, repe
   t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t;   // CPU-Kopie freigeben
 }
 /** Farbe+Rauheit je Schicht, dazu Normal (RG) oder mit Höhe (RGBA, für Parallaxe). _n.webp ist ein 2x2-Graubild: Normal X | Normal Y / Rauheit | Höhe */
-async function loadLayers(A, size, { height = false, aniso = 8 } = {}) {
+async function loadLayers(A, size, { height = false, aniso = 8, detail = false } = {}) {
   const n = A.layers.length, P = size * size, nc = height ? 4 : 2, C = new Uint8Array(P * 4 * n), N = new Uint8Array(P * nc * n), avg = [], S2 = size * 2, get = e => A.layers.map(l => { const p = loadImg(A.layerPath + l + e); p.catch(() => {}); return p; }), nI = get('_n.webp'), cI = get('_c.webp');
   for (let k = 0; k < n; k++) {
     const r = (await loadImageData(nI[k], S2)).data, R = (x, y) => (y * S2 + x) * 4;
     for (let y = 0, i = 0, o = k * P * 4 + 3, q = k * P * nc; y < size; y++) { let a = R(0, y), b = R(size, y), c = R(0, y + size), d = R(size, y + size); for (let x = 0; x < size; x++, i++, a += 4, b += 4, c += 4, d += 4, o += 4, q += nc) { N[q] = r[a]; N[q + 1] = r[b]; C[o] = r[c]; if (height) { N[q + 2] = r[d]; N[q + 3] = 255; } } }
   }
+  // Feinzeichnung: eigene kleine Schichten (Normal X, Normal Y, Helligkeit/Mittel * .5). Ein Zugriff statt zwei und nur 512 px: die großen Schichten so dicht gekachelt kosteten auf dem PC 6 ms je Bild
+  const DS = Math.min(512, size), f = size / DS, D = detail ? new Uint8Array(DS * DS * 4 * DETAIL_L.length) : null, SR = Float32Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2);
   for (let k = 0; k < n; k++) {
     const c = (await loadImageData(cI[k], size)).data; nI[k] = cI[k] = null; let o = k * P * 4, m = 0;
     for (let i = 0; i < c.length; i += 4, o += 4) { C[o] = c[i]; C[o + 1] = c[i + 1]; C[o + 2] = c[i + 2]; if (!(i & 60)) m += .2126 * (c[i] / 255) ** 2.2 + .7152 * (c[i + 1] / 255) ** 2.2 + .0722 * (c[i + 2] / 255) ** 2.2; }
-    avg[k] = m / (P / 16);
+    avg[k] = m / (P / 16); const di = D ? DETAIL_L.indexOf(A.layers[k]) : -1; if (di < 0) continue;
+    for (let y = 0, q = di * DS * DS * 4; y < DS; y++) for (let x = 0; x < DS; x++, q += 4) {
+      let l = 0, u = 0, v = 0; for (let j = 0; j < f; j++) for (let i = 0; i < f; i++) { const p = (y * f + j) * size + x * f + i, a = p * 4, b = (k * P + p) * nc; l += .2126 * SR[c[a]] + .7152 * SR[c[a + 1]] + .0722 * SR[c[a + 2]]; u += N[b]; v += N[b + 1]; }
+      const w = 1 / (f * f); D[q] = u * w; D[q + 1] = v * w; D[q + 2] = Math.min(255, l * w / avg[k] * 127.5); D[q + 3] = 255;
+    }
   }
-  return { avg, alb: arrayTex(C, size, size, n, { srgb: true, aniso }), nrm: arrayTex(N, size, size, n, { format: height ? THREE.RGBAFormat : THREE.RGFormat, aniso }) };
+  return { avg, det: D && arrayTex(D, DS, DS, DETAIL_L.length, { aniso: 4 }), alb: arrayTex(C, size, size, n, { srgb: true, aniso }), nrm: arrayTex(N, size, size, n, { format: height ? THREE.RGBAFormat : THREE.RGFormat, aniso }) };
 }
 // Feinzeichnung aus der Nähe: [Schicht, Wiederholung je Kachel, Stärke Farbe, Stärke Relief, Parallaxentiefe in m]
 const DETAIL = { epoxid: ['beton', 5.3, .55, .5, .014], beton: ['beton', 4.7, .7, .55, .018], betonwand: ['beton', 4.3, .8, .7, .022], wandputz: ['wandputz', 4.6, .6, .6, .02], fliesen: ['beton', 3.7, .3, .15, .01], linoleum: ['beton', 5.1, .45, .4, .01], riffel: ['rost', 2.3, .4, .2, .006], gitter: ['rost', 2.1, .3, .15, 0],
   asphalt: ['asphalt', 4.3, .7, .7, .02], erde: ['erde', 3.9, .7, .7, .05], schotter: ['schotter', 2.9, .4, .4, .06], metall: ['rost', 2.7, .35, .3, 0], rost: ['rost', 3.3, .6, .5, .006], rostlack: ['rost', 2.9, .5, .4, .005], edelstahl: ['metall', 3.1, .3, .15, 0], holz: ['holz', 2.7, .4, .3, .008], schutt: ['schutt', 3.1, .5, .5, .06], pult: ['metall', 2, 0, 0, 0], stoff: ['stoff', 3, .3, .4, 0], schilder: ['metall', 2, 0, 0, 0] };
+const DETAIL_L = [...new Set(Object.values(DETAIL).filter(d => d[2] + d[3] > 0).map(d => d[0]))];
 // akw.bin auspacken: gzip, je Block getrennte Byteebenen mit Differenzen (siehe squeeze in tools/map_pack.py)
 async function unsqueeze(buf, meta) {
   const raw = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), out = new Uint8Array(meta.bytes); let q = 0;
@@ -100,17 +107,17 @@ export async function createLevel(G, mapId = 'akw', opts = {}) {
   let baked = null, tex = null;
   await Promise.all([
     (async () => { if (opts.fallback) return; try { baked = await loadBaked(M, lmSize); } catch (e) { console.warn('[level] keine gebackene Karte, nutze Boxen:', e.message || e); } })(),
-    (async () => { if (opts.noTex) return; try { tex = await loadLayers(A, texSize, { height: hasH, aniso: QT.aniso || 8 }); } catch (e) { console.warn('[level] Texturen fehlen:', e.message || e.type || e); } })(),
+    (async () => { if (opts.noTex) return; try { tex = await loadLayers(A, texSize, { height: hasH, aniso: QT.aniso || 8, detail: QT.detail || hasH }); } catch (e) { console.warn('[level] Texturen fehlen:', e.message || e.type || e); } })(),
   ]);
   freeCanvas();
   const L = A.layers, LI = n => Math.max(0, L.indexOf(n));
   // Ersatzfarben + Parameter je Schicht: Farbe(sRGB), Rauheit, Metall, Normalstärke
   const LP = { epoxid: [0x5d6f62, .5, 0, 1], beton: [0x6a6862, .85, 0, 1], wandputz: [0x7a776c, .85, 0, 1], fliesen: [0x8d9088, .4, 0, 1], linoleum: [0x5a5a50, .6, 0, .8], riffel: [0x55585a, .45, .8, 1], gitter: [0x3a3b3c, .5, .8, 1.2], asphalt: [0x2e2f31, .8, 0, 1], erde: [0x37301f, .95, 0, 1], schotter: [0x4a4742, .9, 0, 1], metall: [0x6d7072, .5, .15, 1], rost: [0x5e3a22, .85, .1, 1], edelstahl: [0x8c9296, .35, .9, .7], pult: [0x57605c, .5, .1, 1], holz: [0x5d4a33, .85, 0, 1], stoff: [0x45463c, .95, 0, 1], betonwand: [0x6f6d66, .85, 0, 1], rostlack: [0x6a665c, .7, .1, 1], schutt: [0x5a5751, .9, 0, 1.2], schilder: [0xb8b8b0, .45, 0, .5] };
-  L.forEach((n, i) => { const p = LP[n] || LP.beton; _c.setHex(p[0]); U.uLayerCol.value[i].set(_c.r, _c.g, _c.b, p[1]); U.uLayerPar.value[i].set(p[2], p[3], 2, tex ? tex.avg[i] : .15); const d = DETAIL[n] || DETAIL.beton; U.uLayerDet.value[i].set(LI(d[0]), d[1], d[2], d[3]); U.uLayerPom.value[i] = d[4]; });
-  if (tex) { U.uAlb.value = tex.alb; U.uNrm.value = tex.nrm; }
+  L.forEach((n, i) => { const p = LP[n] || LP.beton; _c.setHex(p[0]); U.uLayerCol.value[i].set(_c.r, _c.g, _c.b, p[1]); U.uLayerPar.value[i].set(p[2], p[3], 2, tex ? tex.avg[i] : .15); const d = DETAIL[n] || DETAIL.beton; U.uLayerDet.value[i].set(DETAIL_L.indexOf(d[0]), d[1], d[2], d[3]); U.uLayerPom.value[i] = d[4]; });
+  if (tex) { U.uAlb.value = tex.alb; U.uNrm.value = tex.nrm; U.uDet.value = tex.det; }
   if (baked) { U.uLM.value = baked.lm; U.uLMRange.value = baked.meta.lm.range; }
   const pages = baked ? baked.meta.lm.pages : 1, lamps = Q.levelLamps || 5, base = { tex: !!tex, pages, lamps };
-  const mStatic = levelMaterial(U, { ...base, baked: !!baked, macro: qid !== 'low', detail: !!QT.detail, pom: hasH && !!QT.parallax, uvScale: baked ? UV_S : 1 }), mModel = levelMaterial(U, { ...base, uvScale: baked ? UV_S : 1 }), mSimple = levelMaterial(U, base);
+  const mStatic = levelMaterial(U, { ...base, baked: !!baked, macro: qid !== 'low', detail: !!(tex && tex.det && QT.detail), pom: hasH && !!QT.parallax, uvScale: baked ? UV_S : 1 }), mModel = levelMaterial(U, { ...base, uvScale: baked ? UV_S : 1 }), mSimple = levelMaterial(U, base);
   const mats = [mStatic, mModel, mSimple];
 
   const level = {
@@ -276,8 +283,9 @@ export async function createLevel(G, mapId = 'akw', opts = {}) {
     if (G.fx && G.fx.fire && !fires.length) for (const l of level.lights) if (l.type === 'fire') fires.push(G.fx.fire(new THREE.Vector3(l.pos.x, .92, l.pos.z), .55, Infinity) || {});
   };
   level.materials = mats; level.stationObj = id => ST[id]?.md.group || null;
-  level.setQuality = q => { const t = q.tex || {}; for (const m of mats) m.userData.setDetail?.(!!t.detail, hasH && !!t.parallax); };
-  level.dispose = () => { for (const f of fires) f.stop && f.stop(); root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); mats.forEach(m => m.dispose()); mWater.dispose(); probeTex.dispose(); if (tex) { tex.alb.dispose(); tex.nrm.dispose(); } if (baked) baked.lm.dispose(); root.removeFromParent(); };
+  level.setLite = v => { U.uLite.value = v; };            // Spiegelbild: ohne Parallaxe und Nahstruktur
+  level.setQuality = q => { const t = q.tex || {}; for (const m of mats) m.userData.setDetail?.(!!(tex && tex.det && t.detail), hasH && !!t.parallax); };
+  level.dispose = () => { for (const f of fires) f.stop && f.stop(); root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); mats.forEach(m => m.dispose()); mWater.dispose(); probeTex.dispose(); if (tex) { tex.alb.dispose(); tex.nrm.dispose(); if (tex.det) tex.det.dispose(); } if (baked) baked.lm.dispose(); root.removeFromParent(); };
   createNav(level, level.col);
   if (G.scene) G.scene.add(root); if (G.weaponMesh) level.attachWeapons(id => G.weaponMesh(id, 0));
   if (baked) baked.buf = null; level.update(0); return level;

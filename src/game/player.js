@@ -93,6 +93,7 @@ export function createPlayer(S, character) {
     if (!dot) { if (p.iframes > 0) return false; if (S.time - p.lastHit < C.hitGrace && kind !== 'explosion') return false; p.lastHit = S.time; }
     if (HAZ.has(kind)) dmg *= p.hazardMul;
     if (kind === 'explosion' && info.self) dmg = p.perkFx('blast', false) ? 0 : Math.min(dmg, p.maxHp * 0.55);
+    if (!dot && !info.self && kind !== 'cheat') { const H = C.hitCap; dmg = Math.min(dmg, p.maxHp * (info.grab ? H.grab : info.enemy && info.enemy.boss ? H.boss : H.other)); }
     if (dmg <= 0) return false;
     if (p.armor > 0 && kind !== 'rad' && kind !== 'gas') { const a = Math.min(p.armor, dmg * C.armorAbsorb); p.armor -= a; dmg -= a; if (p.armor <= 0) S.emit('armorBreak', { pos: p.pos, what: 'player' }); }
     p.hp -= dmg; p.lastHurt = S.time;

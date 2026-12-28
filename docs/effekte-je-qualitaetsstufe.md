@@ -33,6 +33,22 @@ Alle Werte stehen als Daten in `data/quality.js` und lassen sich dort ändern.
 | Dezenter Tilt-Shift | – | – | ja |
 | Figuren-Detailstufen, Normalmaps² | nah 7 m, ohne Normalmap | nah 9 m | nah 14 m |
 
+### Ultra (nur PC, Version 1.4)
+Wie „Hoch“, dazu:
+
+| Effekt | Hoch | Ultra |
+|---|---|---|
+| Auflösung (Obergrenze) | 3,7 Mio. Pixel | 8,3 Mio. Pixel (4K) |
+| Schattenkarte der Taschenlampe | 2048er | 4096er, weicherer Rand |
+| Schattenkarte der Raumlampen | 1024er | 2048er |
+| Echte Lichter / Lichtblitze | 8 / 3 | 9 / 4 |
+| Lichtkegel und Nebel | 24 Schritte | 28 Schritte |
+| Spiegelung in Pfützen | halbe Auflösung | 60 % |
+| Regen / Spritzer / Staub | 4200 / 900 / 360 | 6000 / 1300 / 600 |
+| Bleibende Spuren, Hülsen, Fleischstücke, Leichen | 700 / 200 / 110 / 36 | 1200 / 320 / 160 / 60 |
+
+Auf „Hoch“ und „Ultra“ haben Böden und Wände echte Tiefe in Rissen und Fugen und eine zweite, feine Struktur aus der Nähe. Die detaillierten Waffen (bis 50 000 Dreiecke im Menü, 12 000 bis 20 000 im Spiel) lädt jeder PC, die Handyfassung behält die einfachen.
+
 ¹ In der Karte rechnet das Kartenmaterial die Ringe auf allen Stufen selbst. ² Werte für crowd.js.
 
 ## Automatische Erkennung

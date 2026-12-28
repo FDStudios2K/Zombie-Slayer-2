@@ -6,8 +6,8 @@ export const CONFIG = {
   // ---- Spieler ----
   player: {
     radius: 0.34,
-    hp: 100,              // Grundleben (Perk "Bleimantel" hebt auf 250)
-    regenDelay: 3.6,      // so lange kein Treffer, dann heilt man
+    hp: 120,              // Grundleben (Perk "Bleimantel" hebt auf 250)
+    regenDelay: 3.0,      // so lange kein Treffer, dann heilt man
     regenRate: 34,        // Leben je Sekunde
     walk: 4.1,            // Gehtempo
     sprint: 6.3,          // Sprinttempo
@@ -17,7 +17,8 @@ export const CONFIG = {
     stamina: 5.0,         // Sekunden Sprint
     staminaRegen: 1.15,   // je Sekunde
     staminaDelay: 0.7,
-    hitGrace: 0.5,        // kurze Unverwundbarkeit nach Treffer (gegen "alles auf einmal")
+    hitGrace: 0.6,        // kurze Unverwundbarkeit nach Treffer (gegen "alles auf einmal")
+    hitCap: { boss: 0.4, grab: 0.2, other: 0.45 }, // ein einzelner Treffer nimmt höchstens diesen Anteil des Maximallebens (grab = Wurf nach dem Packen)
     armorAbsorb: 0.55,    // Anteil des Schadens, den Rüstung schluckt
     dodge: { on: true, dur: 0.42, speed: 9.4, cd: 1.15, stamina: 1.4, iframes: 0.30 },
     turn: 22,             // Drehgeschwindigkeit der Figur
@@ -115,5 +116,5 @@ export const SKILLS = {
 
 // ===== Schwierigkeit durch mitgebrachte Ausrüstung =====
 // threat = 1 + perScore * Ausrüstungswert (Summe der "score"-Werte + Stufen)
-export const VERSION = '1.3';     // wird im Menü und in der Sandbox angezeigt, bei jeder Ausgabe erhöhen
-export const THREAT = { perScore: 0.035, hp: 1.0, dmg: 0.55, speed: 0.16, special: 0.9, max: 3.2 };
+export const VERSION = '1.4';     // wird im Menü und in der Sandbox angezeigt, bei jeder Ausgabe erhöhen
+export const THREAT = { perScore: 0.035, hp: 0.75, dmg: 0.28, speed: 0.12, special: 0.9, max: 3.2 };

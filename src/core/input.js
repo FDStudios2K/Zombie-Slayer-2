@@ -101,7 +101,7 @@ export function createInput(G, root = document.body) {
   }
   const kd = e => {
     if (typing(e)) return;
-    if (mode === 'game' || capture) { if (!e.metaKey && !(e.ctrlKey && e.code !== 'ControlLeft')) e.preventDefault(); if (!e.repeat) { if (I.device !== 'mouse') setDevice('mouse'); code(e.code, true, e); } }
+    if (mode === 'game' || capture) { if (e.code === 'F11' || e.code === 'F12') return; if (!e.metaKey && !(e.ctrlKey && e.code !== 'ControlLeft')) e.preventDefault(); if (!e.repeat) { if (I.device !== 'mouse') setDevice('mouse'); code(e.code, true, e); } }
     else if (!e.repeat && S.keys.pause.includes(e.code)) G.events?.emit('menuBack');
   };
   const ku = e => code(e.code, false, e);

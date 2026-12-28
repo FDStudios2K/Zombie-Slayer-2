@@ -34,6 +34,7 @@ export function createUI(G) {
     go(id, arg) { U.snd('click'); openPage(id, arg); }, gear: () => dots(), reload() { G.save.data.character && U.scene?.setCfg(G.save.data.character); U.purse(); openPage(pageId); },
     scale() { document.documentElement.style.setProperty('--hs', G.settings.hudScale); hud.el.style.fontSize = ''; hud.el.style.zoom = G.settings.hudScale === 1 ? '' : G.settings.hudScale; },
     async start(o) {
+      G.full.resume();
       const d = G.save.data; if (G.save.emergencyKit()) U.toast('Notausrüstung ausgegeben');
       loading.show('Einsatz wird vorbereitet'); await new Promise(r => setTimeout(r, 60));
       try { await G.startSession?.({ character: d.character, loadout: toGameLoadout(d.loadout), startRound: o.startRound, mapId: o.mapId || 'akw', sandbox: !!o.sandbox, skills: { ...d.skills } }); api.showHud(); }
@@ -45,7 +46,9 @@ export function createUI(G) {
   const money = counter(6), parts = h('b', { style: 'font-weight:500' });
   const nav = h('nav', { 'aria-label': 'Hauptmenü' }, PAGES.slice(0, 6).map(([id, t]) => h('button', { type: 'button', data: { p: id }, onclick: () => U.go(id) }, raw(icon(id)), t, h('i.dot', { hidden: true })))), main = h('main.page');
   const gearB = h('button.btn.sm.sq', { type: 'button', 'aria-label': 'Einstellungen', style: 'align-self:center', onclick: () => U.go(pageId === 'einstellungen' ? 'einsatz' : 'einstellungen') }, raw(icon('einstellungen')));
-  const menu = h('div.menu', { hidden: true }, h('header.top', nav, h('div.purse', h('span', { title: 'Bauteile' }, raw(icon('part')), parts), h('span', { title: 'Euro' }, money, '€')), gearB), main);
+  const fsT = () => G.full.on ? 'Vollbild beenden' : 'Vollbild', fullB = h('button.btn.sm.sq', { type: 'button', hidden: !G.full.can, 'aria-label': 'Vollbild', title: 'Vollbild (F11)', style: 'align-self:center', onclick: () => { U.snd('click'); G.full.toggle(); } }, raw(icon('vollbild')));
+  G.events.on('fullscreen', o => { fullB.replaceChildren(raw(icon(o.on ? 'fenster' : 'vollbild'))); fullB.setAttribute('aria-label', fsT()); if (o.error) U.toast('Der Browser erlaubt hier kein Vollbild', 'bad'); });
+  const menu = h('div.menu', { hidden: true }, h('header.top', nav, h('div.purse', h('span', { title: 'Bauteile' }, raw(icon('part')), parts), h('span', { title: 'Euro' }, money, '€')), fullB, gearB), main);
   root.append(hud.el, menu, toasts); const sbx = createSandbox(U); root.append(...sbx.els);
   document.body.append(h('div.rotate', raw(icon('phone')), h('b', 'Bitte quer halten'), h('span', { style: 'color:var(--dim)' }, 'Dreht sich nichts? Dann die Ausrichtungssperre im Kontrollzentrum ausschalten.')));
   function dots() { const d = G.save.data; nav.querySelector('[data-p=lager] .dot').hidden = !d.inbox.length; }
@@ -53,7 +56,7 @@ export function createUI(G) {
   function openPage(id, arg) {
     const def = PAGES.find(p => p[0] === id) || PAGES[0]; page?.dispose?.(); pageId = def[0]; page = def[2](U, arg); main.replaceChildren(page.el); menu.dataset.page = pageId;
     for (const b of nav.children) b.dataset.p === pageId ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); nav.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    if (G.weaponMesh && U.scene) { const w = G.save.data.loadout.primary, p = G.save.data.character.pose; try { U.scene.hold(w && pageId !== 'figur' || w && /bereit|schulter/.test(p) ? G.weaponMesh(w.id, w.pap || 0) : null, defOf(w?.id).grip); } catch (e) { console.warn(e); } }
+    if (G.weaponMesh && U.scene) { const w = G.save.data.loadout.primary, p = G.save.data.character.pose; try { U.scene.hold(w && pageId !== 'figur' || w && /bereit|schulter/.test(p) ? G.weaponMesh(w.id, w.pap || 0, true) : null, defOf(w?.id).grip); } catch (e) { console.warn(e); } }
     U.scene?.setFrame(page.frame || 0); if (pageId !== 'figur') U.scene?.focus('full'); page.draw(); U.purse();
   }
   // --- Dialoge ---
@@ -62,7 +65,7 @@ export function createUI(G) {
   function pause(v) {
     const s = G.session; if (!s || s.ended) return; if (v === !!modalEl) return; s.paused = v; hud.el.classList.toggle('dim', v); G.events.emit('pause', { on: v });
     if (!v) { closeModal(); G.input.setMode('game'); return; }
-    G.input.setMode('menu'); modal(h('div.pause.metal', h('span.plate', { style: 'align-self:center' }, 'Pause'), h('button.btn.pri', { type: 'button', data: { t: 'resume' }, onclick: () => pause(false) }, 'Weiterspielen'), h('button.btn', { type: 'button', onclick: () => { const p = settingsPage(U, true); p.el.style.height = 'min(80vh,34rem)'; modalEl.replaceChildren(h('div', { style: 'width:min(60rem,100%);display:grid;gap:.5rem' }, p.el, h('button.btn', { type: 'button', style: 'justify-self:center;min-width:12rem', onclick: () => { closeModal(); s.paused = false; pause(true); } }, 'Zurück'))); p.draw(); } }, 'Einstellungen'), s.sandbox && h('button.btn', { type: 'button', onclick: () => { pause(false); if (!sbx.isOpen) sbx.toggle(); } }, 'Sandbox-Tafel'),
+    G.input.setMode('menu'); modal(h('div.pause.metal', h('span.plate', { style: 'align-self:center' }, 'Pause'), h('button.btn.pri', { type: 'button', data: { t: 'resume' }, onclick: () => pause(false) }, 'Weiterspielen'), h('button.btn', { type: 'button', onclick: () => { const p = settingsPage(U, true); p.el.style.height = 'min(80vh,34rem)'; modalEl.replaceChildren(h('div', { style: 'width:min(60rem,100%);display:grid;gap:.5rem' }, p.el, h('button.btn', { type: 'button', style: 'justify-self:center;min-width:12rem', onclick: () => { closeModal(); s.paused = false; pause(true); } }, 'Zurück'))); p.draw(); } }, 'Einstellungen'), G.full.can && h('button.btn', { type: 'button', data: { t: 'full' }, onclick: async e => { const b = e.currentTarget; await G.full.toggle(); b.textContent = fsT(); } }, fsT()), s.sandbox && h('button.btn', { type: 'button', onclick: () => { pause(false); if (!sbx.isOpen) sbx.toggle(); } }, 'Sandbox-Tafel'),
       armed(h('button.btn.bad', { type: 'button', data: { t: 'quit' } }, s.sandbox ? 'Sandbox beenden' : 'Einsatz aufgeben'), s.sandbox ? 'Wirklich beenden?' : 'Alles verlieren?', () => { closeModal(); if (s.sandbox) { G.endSession?.(); api.showMenu(); } else s.end('dead'); }), !s.sandbox && h('p', { style: 'color:var(--dim);font-size:.9rem;text-align:center' }, 'Aufgeben zählt als Tod: Ausrüstung und Beute gehen verloren.')));
   }
   G.events.on('menuBack', () => { if (mode === 'hud') { if (modalEl) pause(false); } else if (mode === 'menu' && pageId !== 'einsatz') U.go('einsatz'); });

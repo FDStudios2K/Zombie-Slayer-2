@@ -5,6 +5,7 @@ import { createSettings } from './settings.js';
 import { createSave } from './save.js';
 import { createCloud } from './cloud.js';
 import { createInput } from './input.js';
+import { createFullscreen } from './fullscreen.js';
 import { createAudio, attachAudioEvents } from './audio.js';
 import { createGfx } from '../render/gfx.js';
 import { createLevel } from '../render/level.js';
@@ -23,7 +24,7 @@ const events = createEvents(), settings = createSettings(events);
 if (Q.has('q')) settings.quality = Q.get('q');
 const G = { events, settings, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(40, 16 / 9, 1, 90), time: 0, dt: 0, session: null, level: null, col: null, nav: null };
 globalThis.ZS2 = G;                                          // für Entwicklerkonsole und Tests
-G.save = createSave(events); G.input = createInput(G);
+G.save = createSave(events); G.full = createFullscreen(G); G.input = createInput(G);
 
 const EXPOSURE = 1.4;                                       // Grundhelligkeit, der Regler in den Einstellungen multipliziert darauf
 const nextFrame = () => new Promise(r => setTimeout(r, 30));  // Ladebalken zeichnen lassen

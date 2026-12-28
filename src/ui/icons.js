@@ -14,6 +14,7 @@ const I = {
   reload: '<path d="M19.500 9A8 8 0 1 0 20 13.500"/><path d="M20 4v5h-5"/><path class="f" d="M10 8.500h4V16h-4z"/><path d="M10 8.500h4V16h-4z"/>',
   swap: '<path d="M3 8h15l-4-4M21 16H6l4 4"/>',
   grenade: '<path class="f" d="M7 13a5.500 5.500 0 0 1 11 0v2a5.500 5.500 0 0 1-11 0z"/><path d="M7 13a5.500 5.500 0 0 1 11 0v2a5.500 5.500 0 0 1-11 0zM10 8V5h5v3M15 5l4 1v5M7.500 14h10M12.500 8v12"/><circle cx="7.500" cy="5" r="2"/>',
+  vollbild: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" stroke-width="2"/>', fenster: '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" stroke-width="2"/>',
   pause: '<path d="M9 5v14M15 5v14" stroke-width="3"/>',
   torch: '<path class="f" d="M3 14.500 11 8l4 5-8 6.500z"/><path d="M3 14.500 11 8l4 5-8 6.500zM11 8l1-3.500L18 12l-3 1M17 5l1.500-2M20 8l2-1M19.500 11.500H22"/>',
   knife: '<path class="f" d="M9 15 20 3c1 4-1 9-7 13z"/><path d="M9 15 20 3c1 4-1 9-7 13zM8 13l5 5M9.500 16.500 5 21l-2-2 4.500-4.500"/>',

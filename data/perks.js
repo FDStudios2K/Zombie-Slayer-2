@@ -1,7 +1,7 @@
 // ===== Perk-Automaten =====
 // power: braucht Strom. fx: Wirkung (siehe player.js / weapons.js). color: Leuchtfarbe für Anzeige.
 export const PERKS = {
-  bleimantel:   { name: 'Bleimantel',      cost: 2500, power: true,  color: '#b9423a', icon: 'heart',   desc: 'Leben 100 auf 250.', fx: { hp: 150 } },
+  bleimantel:   { name: 'Bleimantel',      cost: 2500, power: true,  color: '#b9423a', icon: 'heart',   desc: 'Leben 120 auf 250.', fx: { hp: 130 } },
   flinke_finger:       { name: 'Flinke Finger',   cost: 3000, power: true,  color: '#4fae6b', icon: 'reload',  desc: 'Doppelt so schnell nachladen.', fx: { reload: 2 } },
   doppelschlag: { name: 'Doppelschlag',    cost: 2000, power: true,  color: '#d08a35', icon: 'double',  desc: 'Feuerrate +33 %, doppelte Kugeln.', fx: { rate: 1.33, double: true } },
   adrenalin:    { name: 'Adrenalin',       cost: 2000, power: true,  color: '#d9b83c', icon: 'run',     desc: 'Schneller und mehr Ausdauer.', fx: { speed: 1.09, stamina: 1.9 } },

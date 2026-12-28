@@ -7,7 +7,7 @@ export function levelUniforms() {
   const v4 = n => Array.from({ length: n }, () => new THREE.Vector4());
   return {
     uTime: { value: 0 }, uPower: { value: 0 }, uFlick: { value: 1 },
-    uAlb: { value: null }, uNrm: { value: null }, uLM: { value: null }, uLMRange: { value: 6 }, uLMGain: { value: new THREE.Vector2(1, 1) },
+    uAlb: { value: null }, uNrm: { value: null }, uDet: { value: null }, uLite: { value: 0 }, uLM: { value: null }, uLMRange: { value: 6 }, uLMGain: { value: new THREE.Vector2(1, 1) },
     uLayerCol: { value: Array.from({ length: MAX_LAYERS }, () => new THREE.Vector4(.3, .3, .3, .8)) }, uLayerPar: { value: v4(MAX_LAYERS) }, // x Metall, y Normalstärke, z Kachelgröße (m), w mittlere Helligkeit
     uLayerDet: { value: v4(MAX_LAYERS) }, uLayerPom: { value: new Array(MAX_LAYERS).fill(0) }, // Feinzeichnung (Schicht, Wiederholung, Farbe, Relief), Parallaxentiefe in m
     uProbe: { value: null }, uProbeR: { value: new THREE.Vector4(0, 0, 1, 1) }, uProbeGain: { value: 1 },
@@ -57,7 +57,11 @@ uniform vec4 uCutP; uniform vec3 uCutC;
 uniform vec4 uLampP[${MAX_LAMPS}]; uniform vec4 uLampC[${MAX_LAMPS}]; uniform vec4 uLampB[${MAX_LAMPS}];
 uniform vec4 uGlow;
 #ifdef LV_TEX
-uniform sampler2DArray uAlb; uniform sampler2DArray uNrm; uniform vec4 uLayerDet[${MAX_LAYERS}]; uniform float uLayerPom[${MAX_LAYERS}];
+uniform sampler2DArray uAlb; uniform sampler2DArray uNrm; uniform float uLite;
+#ifdef LV_DETAIL
+uniform sampler2DArray uDet;
+#endif
+ uniform vec4 uLayerDet[${MAX_LAYERS}]; uniform float uLayerPom[${MAX_LAYERS}];
 #endif
 #ifdef LV_BAKED
 uniform sampler2DArray uLM;
@@ -100,11 +104,11 @@ vec3 lvAlb, lvTex = vec3(1.); float lvDirt = 0., lvMac = 1.;
     vec2 mp = vec2(vWP.x + vWP.z * step(abs(vWN.y), .5), abs(vWN.y) > .5 ? vWP.z : vWP.y); float mk = smoothstep(.44, .56, lvNoise(mp * .31 + 3.7) + (lvNoise(mp * 2.3) - .5) * .35); vec2 lvO2 = vec2(.5, .375);
     #ifdef LV_POM
     float lvPm = uLayerPom[lvL];
-    if (vFlag == 1. && lvPm > 0.) { // Parallaxe: Sichtstrahl durch das Höhenfeld (B der Normalschicht), Tiefe in Metern
+    if (vFlag == 1. && lvPm > 0. && uLite < .5) { // Parallaxe: Sichtstrahl durch das Höhenfeld (B der Normalschicht), Tiefe in Metern
       vec3 V = cameraPosition - vWP; float vd = length(V); V /= vd; vec3 Ng = normalize(vWN), q0 = dFdx(vWP), q1 = dFdy(vWP), cu = cross(q1, Ng), cv = cross(Ng, q0); float dt = dot(q0, cu);
       if (abs(dt) > 1e-12) {
         float vn = max(dot(V, Ng), .25); vec3 S = -(V - Ng * dot(V, Ng)) / vn * lvPm; vec2 st = vec2(dot(S, cu * lvGx.x + cv * lvGy.x), dot(S, cu * lvGx.y + cv * lvGy.y)) / dt;
-        vec2 u0 = vUvL + (mk > .5 ? lvO2 : vec2(0.)); const int NS = 12; float ds = 1. / float(NS), d = 0., hp = 1. - textureGrad(uNrm, vec3(u0, vLayer), lvGx, lvGy).b, dp = 0., h = hp; bool hit = false;
+        vec2 u0 = vUvL + (mk > .5 ? lvO2 : vec2(0.)); const int NS = 12; float ds = 1. / floor(mix(12., 7., vn)), d = 0., hp = 1. - textureGrad(uNrm, vec3(u0, vLayer), lvGx, lvGy).b, dp = 0., h = hp; bool hit = false;
         for (int i = 0; i < NS; i++) { if (d >= h) { hit = true; break; } dp = d; hp = h; d += ds; h = 1. - textureGrad(uNrm, vec3(u0 + st * d, vLayer), lvGx, lvGy).b; }
         float a = h - d, b = hp - dp; d = d - ds * clamp(a / min(a - b, -1e-4), 0., 1.); d = clamp(d, 0., 1.); lvUV += st * d; lvCav = 1. - .5 * smoothstep(.45, 1., d);
       }
@@ -121,8 +125,8 @@ vec3 lvAlb, lvTex = vec3(1.); float lvDirt = 0., lvMac = 1.;
     lvT.rgb *= lvCav;
     #ifdef LV_DETAIL
     { // Feinzeichnung: dieselbe Art Oberfläche noch einmal viel kleiner gekachelt, nur als Abweichung vom Mittelwert
-      vec4 dp = uLayerDet[lvL]; if (dp.z + dp.w > 0.) { mat2 rm = mat2(.857, .515, -.515, .857) * dp.y; vec2 ud = rm * lvUV, dx = rm * lvGx, dy = rm * lvGy;
-        vec4 dc = textureGrad(uAlb, vec3(ud, dp.x), dx, dy); vec2 dn = textureGrad(uNrm, vec3(ud, dp.x), dx, dy).rg * 2. - 1.; float dl = dot(dc.rgb, vec3(.2126, .7152, .0722)) / max(uLayerPar[int(dp.x)].w, .01);
+      vec4 dp = uLayerDet[lvL]; if (dp.z + dp.w > 0. && uLite < .5) { mat2 rm = mat2(.857, .515, -.515, .857) * dp.y; vec2 ud = rm * lvUV, dx = rm * lvGx, dy = rm * lvGy;
+        vec3 dc = textureGrad(uDet, vec3(ud, dp.x), dx, dy).rgb; vec2 dn = dc.rg * 2. - 1.; float dl = dc.b * 2.;
         lvT.rgb *= mix(1., clamp(dl, .35, 1.9), dp.z); lvNt.rg += transpose(mat2(.857, .515, -.515, .857)) * dn * dp.w * .5; }
     }
     #endif

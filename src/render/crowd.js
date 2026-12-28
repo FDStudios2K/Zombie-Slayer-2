@@ -6,7 +6,7 @@ import { NB, Layer, UP, LOW, loadAnims, blend, qmul, qrot } from './anim.js';
 import { loadCharGlb, loadStaticGlb } from './charload.js';
 import { createRagdoll, stepRagdoll } from './ragdoll.js';
 import { extraSetup, extraFollow } from './anim.js';
-import { makeMaterials, makeDepth, shared, PATTERNS } from './charmat.js';
+import { loadFein, makeMaterials, makeDepth, shared, PATTERNS } from './charmat.js';
 
 export const MAXB = 32, PAR = MAXB * 3, WID = PAR + 8;         // Texel je Zeile; MAXB auch in charmat.js (PARC)
 const ROWS = 168, BI = Object.fromEntries(BONES.map((b, i) => [b, i]));
@@ -20,6 +20,7 @@ const axq = (o, x, y, z, a) => { const s = Math.sin(a / 2); o[0] = x * s; o[1] =
 export function createCrowd(G) {
   const data = new Float32Array(WID * ROWS * 4), tex = new THREE.DataTexture(data, WID, ROWS, THREE.RGBAFormat, THREE.FloatType);
   tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  const FEINAN = !!(G.quality && (G.quality.tex || {}).detail) || typeof matchMedia === 'function' && !matchMedia('(pointer: coarse)').matches;   // Gewebe und Poren: PC
   const sh = shared(tex), types = new Map(), actors = [], gibs = [], free = []; for (let i = ROWS - 1; i >= 0; i--) free.push(i);
   const root = new THREE.Group(); root.name = 'crowd'; root.matrixAutoUpdate = false; if (G.scene) G.scene.add(root);
   let anims = null, animsP = null, time = 0, dMin = 1e9, dMax = -1;
@@ -36,7 +37,7 @@ export function createCrowd(G) {
     T.limbs = {}; for (const l in LIMB_BONES) T.limbs[l] = LIMB_BONES[l].map(b => BI[b]);
     T.cuts = glb.info.cuts || []; T.fing = [0, 0]; glb.extra.forEach((e, i) => { if (e.name === 'fingerL') T.fing[0] = NB + i; if (e.name === 'fingerR') T.fing[1] = NB + i; });
     T.fol = extraSetup(glb, BI); T.xfeet = glb.extra.map((e, i) => e.follow === 'footL' || e.follow === 'footR' ? { f: NB + i, k: glb.par[NB + i], y: -glb.ib[(NB + i) * 12 + 7] * .95 } : null).filter(Boolean);     // Zusatzfuesse: Knoechelhoehe
-    T.mats = makeMaterials(sh, glb, rig, { custom: !!o.custom, normal: quality().normalMaps !== false }); T.depth = makeDepth(sh);
+    T.mats = makeMaterials(sh, glb, rig, { custom: !!o.custom, normal: quality().normalMaps !== false, fein: FEINAN }); if (FEINAN && o.custom) loadFein(sh); T.depth = makeDepth(sh);
     for (const g of glb.lods) T.lods.push([mkMesh(g, T.mats.opaque, T.depth.d, T.depth.p, id), mkMesh(g, T.mats.cut, T.depth.dc, T.depth.pc, id)]);
     return T;
   }

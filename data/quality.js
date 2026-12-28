@@ -57,10 +57,10 @@ export const QUALITY = {
     aa: 'msaa', msaa: 4,
     shadow: { flash: 4096, radius: 4.0, every: 1, lamps: 3, lampSize: 2048 }, // bei nur 16 Texturplätzen: 1 Lampe
     lights: { points: 9, fx: 4, spots: 2 },
-    volume: { scale: 0.5, steps: 40, shadow: true, lights: 8, fog: 1 },
-    ao: { scale: 1, samples: 22, radius: 0.7, strength: 1.25 }, bloom: { levels: 6, strength: 0.9 },
-    reflection: { mode: 'planar', scale: 1, lights: 8 },                 // echte Spiegelung + Leuchtquellen
-    tiltShift: 0, chroma: 0.6, grain: 0.4, sharpen: 0.7,
+    volume: { scale: 0.5, steps: 28, shadow: true, lights: 8, fog: 1 },
+    ao: { scale: 0.75, samples: 16, radius: 0.7, strength: 1.25 }, bloom: { levels: 6, strength: 0.9 },
+    reflection: { mode: 'planar', scale: 0.6, lights: 8 },                 // echte Spiegelung + Leuchtquellen
+    tiltShift: 0, chroma: 0.6, grain: 0.28, sharpen: 0.7,
     particles: { scale: 1, fxRes: 1, smoke: 1300, fire: 340, flame: 280, sprite: 3000, lights: 8 },
     decals: { max: 1200, contact: 160 }, shells: 320, gibs: 160, corpses: 60,
     weather: { rain: 6000, splash: 1300, dust: 600, ripples: true },

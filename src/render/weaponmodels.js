@@ -3,6 +3,8 @@ import { fetchBin } from '../core/bin.js';
 import * as THREE from '../../vendor/three.module.js';
 import { WEAPON_ASSETS as A, ICONS, ICON_SHEETS } from '../../data/assets/weapons.js';
 import { WEAPONS, ELEMENTS, PAP } from '../../data/weapons.js';
+import { WEAPONS_HD as HD } from '../../data/assets/weapons_hd.js';
+import { hdWanted, hdMesh, hdLoad } from './weaponhd.js';
 
 const LAYERS = 9, geo = new Map(), mats = new Map(), time = { value: 0 }; let tex = null, ready = false, loading = null, raf = 0;
 
@@ -85,12 +87,13 @@ export function loadWeaponModels(G) {
     g.js.nodes.forEach((n, i) => { const full = readGeometry(g, i), base = new THREE.BufferGeometry(); for (const k in full.attributes) base.setAttribute(k, full.attributes[k]); base.setIndex(full.index); base.setDrawRange(0, A.models[n.name].n); base.boundingSphere = full.boundingSphere; base.boundingBox = full.boundingBox; geo.set(n.name, { full, base }); });
     ready = true; const t0 = performance.now(), tick = () => { time.value = ((performance.now() - t0) / 1000) % 600; raf = requestAnimationFrame(tick); }; if (!raf) tick();
   })();
-  if (G) { G.weaponMesh = weaponMesh; G.weaponIcon = iconUrl; }
+  if (G) { G.weaponMesh = weaponMesh; G.weaponIcon = iconUrl; if (hdWanted()) loading.then(() => hdLoad(Object.keys(HD))); }
   return loading;
 }
 export const papColor = (id, pap) => pap < 2 ? PAP[1].tracer : (ELEMENTS[(WEAPONS[id] || {}).element] || ELEMENTS.shock).color;
 /** Neues Object3D der Waffe; Geometrie und Material sind geteilt - nicht freigeben. pap 0..3 */
-export function weaponMesh(id, pap = 0) {
+export function weaponMesh(id, pap = 0, big = false) {
+  if (hdWanted() && HD[id]) return hdMesh(id, pap | 0, papColor(id, pap | 0), big, time);
   const g = geo.get(id) || geo.get('p8'), i = A.models[id] || A.models.p8, m = ready && g ? new THREE.Mesh(pap > 0 ? g.full : g.base, material(pap | 0, papColor(id, pap | 0))) : new THREE.Object3D();
   m.name = 'waffe_' + id; m.castShadow = true; m.userData = { id, pap, muzzle: new THREE.Vector3(...i.muzzle), gripR: new THREE.Vector3(), gripL: new THREE.Vector3(...i.gripL), len: i.len, back: i.back }; return m;
 }

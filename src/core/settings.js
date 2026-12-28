@@ -32,7 +32,7 @@ export const DEFAULTS = {
   haptics: true, padDeadzone: .16,
   blood: 1,                   // 0 aus, 1 normal, 2 viel
   gore: true, shake: 1, damageNumbers: false, hitmarker: true, minimap: true, showFps: false,
-  hudScale: 1, brightness: 1, dynamicRes: true, language: 'de', reducedMotion: false,
+  hudScale: 1, brightness: 1, dynamicRes: true, fullscreen: false, language: 'de', reducedMotion: false,
   keys: DEFAULT_KEYS, pad: DEFAULT_PAD,
 };
 const clone = o => JSON.parse(JSON.stringify(o));

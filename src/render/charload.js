@@ -4,7 +4,7 @@ import * as THREE from '../../vendor/three.module.js';
 import { makeGearMaterial } from './charmat.js';
 const CT = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, NC = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
 
-async function read(url) {
+export async function read(url) {
   const b = await fetchBin(url), v = new DataView(b); if (v.getUint32(0, true) !== 0x46546C67) throw new Error('kein GLB: ' + url);
   let o = 12, js, bin = 0; while (o < b.byteLength) { const n = v.getUint32(o, true), t = v.getUint32(o + 4, true); if (t === 0x4E4F534A) js = JSON.parse(new TextDecoder().decode(new Uint8Array(b, o + 8, n))); else if (t === 0x004E4942) bin = o + 8; o += 8 + n; }
   return { js, b, bin };
@@ -21,17 +21,17 @@ export async function decodeImage(blob, size) {
   }
 }
 export function mkTex(img, srgb, o = {}) { const t = new THREE.Texture(img); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = o.aniso ?? 2; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t; }
-async function texture(f, ti, srgb, size) {
+export async function texture(f, ti, srgb, size) {
   if (ti === undefined) return null; const t = f.js.textures[ti], s = t.source ?? t.extensions.EXT_texture_webp.source, im = f.js.images[s], v = f.js.bufferViews[im.bufferView], o = f.bin + (v.byteOffset || 0);
   return mkTex(await decodeImage(new Blob([new Uint8Array(f.b, o, v.byteLength)], { type: im.mimeType }), size), srgb, { aniso: 4 });
 }
-const attr = (f, i, k4) => { const a = acc(f, i, k4); return new THREE.BufferAttribute(a.arr, a.n, a.norm); };
+export const attr = (f, i, k4) => { const a = acc(f, i, k4); return new THREE.BufferAttribute(a.arr, a.n, a.norm); };
 
 export async function loadCharGlb(url, { size = 1024, mask = null } = {}) {
   const f = await read(url), { js } = f, sk = js.skins[0], nb = sk.joints.length, off = new Float32Array(nb * 3), par = new Int16Array(nb).fill(-1), ib = new Float32Array(nb * 12), src = acc(f, sk.inverseBindMatrices).arr, at = new Map(sk.joints.map((n, i) => [n, i]));
   sk.joints.forEach((n, i) => { const nd = js.nodes[n]; off.set(nd.translation || [0, 0, 0], i * 3); (nd.children || []).forEach(c => { if (at.has(c)) par[at.get(c)] = i; }); for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) ib[i * 12 + r * 4 + c] = src[i * 16 + c * 4 + r]; });
   const lods = js.meshes.map(m => { const p = m.primitives[0], a = p.attributes; return { attr: { position: attr(f, a.POSITION), normal: attr(f, a.NORMAL, true), uv: attr(f, a.TEXCOORD_0), aJ: attr(f, a.JOINTS_0), aW: attr(f, a.WEIGHTS_0), aCut: attr(f, a._CUT) }, index: attr(f, p.indices) }; });
-  const m = js.materials[0], pb = m.pbrMetallicRoughness, info = js.extras || {}, big = /_hi\.glb/.test(url) ? 2048 : size;
+  const m = js.materials[0], pb = m.pbrMetallicRoughness, info = js.extras || {}, big = /_hi\.glb/.test(url) ? (matchMedia('(pointer: fine)').matches ? 4096 : 2048) : size;
   const [map, normal, orm, mk] = await Promise.all([texture(f, pb.baseColorTexture.index, true, big), texture(f, m.normalTexture && m.normalTexture.index, false, big), texture(f, pb.metallicRoughnessTexture && pb.metallicRoughnessTexture.index, false, big),
     mask ? fetch(mask).then(r => r.ok ? r.blob() : null).then(b => b && decodeImage(b)).then(im => im && mkTex(im, false)).catch(() => null) : null]);
   return { nb, off, par, ib, lods, map, normal, orm, mask: mk, info, extra: info.extra || [] };

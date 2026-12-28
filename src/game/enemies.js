@@ -65,7 +65,7 @@ export const PARTS = {
         if (q.t >= q.p.dur || q.hit && q.t > 0.25) { if (--q.n > 0 && !q.hit) { q.ph = 0; q.t = q.p.wind * 0.35; lineRings(S, e, q); } else { q.ph = 2; q.t = 0; q.wall = 0.45; } } return false;
       }
       if (q.ph === 3) { // Gepackt: Spieler wird hochgehalten und geworfen
-        e.moveMul = 0; const a = e.ahead(e.r + 0.5); S.col.moveCircle(p.pos, p.r, a.x - p.pos.x, a.z - p.pos.z); if (q.t >= 0.75) { p.held = 0; p.holder = null; S.col.moveCircle(p.pos, p.r, 0, 0); p.lastHit = -9; p.hurt((q.p.throwDmg || 20) * e.dmgK, { kind: 'melee', x: e.pos.x, z: e.pos.z, enemy: e, knock: 17 }); p.grace = Math.max(p.grace, 0.55); q.ph = 2; q.t = 0; q.wall = 0.9; } return false;
+        e.moveMul = 0; const a = e.ahead(e.r + 0.5); S.col.moveCircle(p.pos, p.r, a.x - p.pos.x, a.z - p.pos.z); if (q.t >= 0.75) { p.held = 0; p.holder = null; S.col.moveCircle(p.pos, p.r, 0, 0); p.lastHit = -9; p.hurt((q.p.throwDmg || 20) * e.dmgK, { kind: 'melee', x: e.pos.x, z: e.pos.z, enemy: e, knock: 17, grab: true }); p.grace = Math.max(p.grace, 0.55); q.ph = 2; q.t = 0; q.wall = 0.9; } return false;
       }
       e.moveMul = 0; return q.t > (q.wall || 0.4);
     },

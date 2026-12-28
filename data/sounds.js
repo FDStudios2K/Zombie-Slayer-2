@@ -38,7 +38,7 @@ export const SOUNDS = {
   b_schritt: { vol: .7, prio: 7, max: 3, range: 45 }, b_bodenschlag: { vol: 1.1, duck: .6 },
   b_schlaechter_bruellen: { duck: 1.4 }, b_liquidator_bruellen: { duck: 1.4 }, b_kollektiv_bruellen: { duck: 1.4 }, b_koloss_bruellen: { duck: 1.4 }, b_erster_bruellen: { duck: 1.4 },
   s_schmerz_m: { vol: .75, gap: .35, max: 1, prio: 9 }, s_schmerz_w: { vol: .75, gap: .35, max: 1, prio: 9 }, s_tod_m: { vol: .9, prio: 10 }, s_tod_w: { vol: .9, prio: 10 },
-  herzschlag: { vol: .8, wet: 0, prio: 8, pitch: 0 }, atem_m: { vol: .55, gap: 1.2, max: 1 }, atem_w: { vol: .55, gap: 1.2, max: 1 },
+  herzschlag: { vol: .8, wet: 0, prio: 8, pitch: 0 },
   schritt_beton: { vol: .32 }, schritt_fliese: { vol: .32 }, schritt_metall: { vol: .3 }, schritt_gitter: { vol: .3 }, schritt_wasser: { vol: .34 }, schritt_erde: { vol: .32 }, schritt_kies: { vol: .32 },
   explosion: { vol: 1.1, ref: 12, range: 80, prio: 9, max: 4, gap: .06, duck: .7 }, explosion_gross: { vol: 1.2, ref: 16, range: 120, prio: 9, max: 2, duck: 1.2 }, explosion_dumpf: { vol: .9, ref: 10, range: 70, max: 3 }, kernschmelze: { vol: 1.1, prio: 10, duck: 3, max: 1 },
   donner: { vol: .5, bus: 'amb', prio: 5, max: 1 }, metall_knarren: { vol: .35, prio: 2, bus: 'amb' }, tropfen: { vol: .25, prio: 1, bus: 'amb' }, funken: { vol: .4, prio: 3 }, lampe_an: { vol: .5, max: 6, prio: 6, range: 45 },
