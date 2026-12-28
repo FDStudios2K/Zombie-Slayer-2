@@ -225,6 +225,7 @@ textarea{font:400 13px/1.35 ui-monospace,monospace;resize:none}
 .sbx{position:absolute;right:max(.5rem,var(--sr0));top:calc(var(--st) + .5rem);bottom:max(.5rem,var(--sb));width:min(23rem,46vw);z-index:40;display:flex;flex-direction:column}
 .sbx header{display:flex;align-items:center;gap:.4rem;padding:.4rem .5rem;border-bottom:1px solid #0b0e0d}.sbx header .filters{flex:1}
 .sbx .body{flex:1;min-height:0;padding:.55rem .65rem;display:flex;flex-direction:column;gap:.65rem}
+.sbx .body,.sbx .filters{touch-action:none}.sbx .filters{gap:.1rem}.sbx .filters button{padding:0 .3rem;min-height:2.3rem}
 .sbx .bg{display:grid;grid-template-columns:repeat(auto-fill,minmax(7rem,1fr));gap:.3rem}.sbx .btn.amb{color:var(--amber2)}
 .btn.sm{min-height:2.1rem}
 .sbx-open{position:absolute;right:max(.5rem,var(--sr0));top:calc(var(--st) + 8rem);z-index:39}
@@ -235,3 +236,7 @@ textarea{font:400 13px/1.35 ui-monospace,monospace;resize:none}
 @media(orientation:portrait) and (pointer:coarse){.rotate{display:flex}}
 @media(orientation:portrait) and (max-width:600px){.rotate{display:flex}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+.home .ver{color:var(--faint);font-size:.75rem;line-height:1;text-align:center}
+/* Sandbox offen: Meldungen links neben der Tafel, immer nur die neueste */
+.sbx-on .toasts{left:calc((100% - min(23rem,46vw) - var(--sr0))/2 + var(--sl)/2);top:auto;bottom:calc(var(--sb) + 4.6rem)}.sbx-on .toast:not(:last-child){display:none}.sbx-on .toast{white-space:normal;max-width:38vw;text-align:center}

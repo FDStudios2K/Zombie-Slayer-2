@@ -39,11 +39,29 @@ export function slider({ min = 0, max = 1, step = .01, value, label, fmt = v => 
   const set = (n, fire = true) => { n = clamp(Math.round((n - min) / step) * step + min, min, max); if (Math.abs(n - v) < 1e-9) return; v = n; show(); fire && on && on(v); };
   const at = e => { const r = tr.getBoundingClientRect(); set(min + clamp((e.clientX - r.left - 9) / (r.width - 18), 0, 1) * (max - min)); };
   // Finger: erst nach waagerechter Bewegung oder beim Antippen stellen, damit senkrechtes Wischen die Seite scrollt, ohne den Wert zu verstellen
-  tr.addEventListener('pointerdown', e => { const x0 = e.clientX, touch = e.pointerType === 'touch'; if (!touch) e.preventDefault(); try { tr.setPointerCapture(e.pointerId); } catch { /* */ } let go = !touch; if (go) at(e); tr.onpointermove = m => { if (go || (go = Math.abs(m.clientX - x0) > 5)) at(m); }; tr.onpointerup = u => { if (!go) at(u); }; });
+  tr.addEventListener('pointerdown', e => { const x0 = e.clientX, y0 = e.clientY, touch = e.pointerType === 'touch'; if (!touch) e.preventDefault(); try { tr.setPointerCapture(e.pointerId); } catch { /* */ } let go = !touch; if (go) at(e); tr.onpointermove = m => { if (!go && Math.abs(m.clientY - y0) > 8 && Math.abs(m.clientY - y0) > Math.abs(m.clientX - x0)) { tr.onpointermove = tr.onpointerup = null; return; } if (go || (go = Math.abs(m.clientX - x0) > 5)) at(m); }; tr.onpointerup = u => { if (!go) at(u); }; });
   const end = () => { if (tr.onpointermove) { tr.onpointermove = null; done && done(v); } };
   tr.addEventListener('pointerup', end); tr.addEventListener('pointercancel', end);
   tr.addEventListener('keydown', e => { const k = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (k) { e.preventDefault(); set(v + k * Math.max(step, (max - min) / 20)); done && done(v); } });
   el.set = n => { v = n; show(); }; show(); return el;
+}
+// Scrollen per Finger ohne den Browser: läuft auch dann, wenn iOS das eigene Scrollen über dem laufenden Spiel verweigert. CSS dazu: touch-action:none
+export function dragScroll(el, axis = 'y') {
+  const key = axis === 'y' ? 'scrollTop' : 'scrollLeft', at = t => axis === 'y' ? [t.clientY, t.clientX] : [t.clientX, t.clientY];
+  let id = null, a0 = 0, b0 = 0, s0 = 0, state = 0, v = 0, last = 0, lt = 0, raf = 0;            // state: 0 offen, 1 scrollt, -1 gehört dem Regler
+  const find = e => { for (const t of e.changedTouches) if (t.identifier === id) return t; return null; };
+  el.addEventListener('touchstart', e => { if (id !== null && [...e.touches].some(t => t.identifier === id)) return; const t = e.changedTouches[0]; cancelAnimationFrame(raf); id = t.identifier; [a0, b0] = at(t); s0 = el[key]; state = 0; v = 0; last = a0; lt = e.timeStamp; }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    const t = find(e); if (!t) return; const [a, b] = at(t);
+    if (!state) { const da = Math.abs(a - a0), db = Math.abs(b - b0); if (Math.max(da, db) < 7) return; state = da >= db ? 1 : -1; a0 = a; s0 = el[key]; }
+    if (state !== 1) return; if (e.cancelable) e.preventDefault(); el[key] = s0 - (a - a0);
+    const dt = Math.max(1, e.timeStamp - lt); v = v * .4 + (last - a) / dt * .6; last = a; lt = e.timeStamp;
+  }, { passive: false });
+  const end = e => {
+    const t = find(e); if (!t) return; id = null; if (state !== 1) return; if (e.cancelable) e.preventDefault();   // nach dem Wischen kein Klick
+    if (e.timeStamp - lt > 90) return; let pos = el[key], p = performance.now(); const roll = n => { const dt = Math.min(40, n - p); p = n; pos += v * dt; v *= Math.exp(-dt / 260); el[key] = pos; if (Math.abs(v) > .02 && Math.abs(el[key] - pos) < 2) raf = requestAnimationFrame(roll); }; raf = requestAnimationFrame(roll);
+  };
+  el.addEventListener('touchend', end, { passive: false }); el.addEventListener('touchcancel', end, { passive: false }); return el;
 }
 export function toggle(label, value, on, hint) {
   const b = h('button.tg', { type: 'button', role: 'switch', 'aria-checked': String(!!value), onclick: () => { value = !value; b.setAttribute('aria-checked', String(value)); on(value); } }, h('span', label, hint && h('small', hint)), h('i'));

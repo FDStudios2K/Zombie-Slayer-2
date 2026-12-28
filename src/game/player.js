@@ -16,8 +16,8 @@ export function createPlayer(S, character) {
   const start = (S.level && S.level.playerSpawn) || { x: 0, z: 0, yaw: 0 };
   const sp = start.pos || start;
   const gear = o => o && ITEMS[o.id] ? applyGear({ ...ITEMS[o.id] }, o) : null;
-  const L = S.loadout, vest = gear(L.vest), helm = gear(L.helmet), pack = gear(L.backpack), tal = gear(L.talisman);
-  const talFx = (tal && tal.fx) || {};
+  const L = S.loadout; let vest = gear(L.vest), helm = gear(L.helmet), pack = gear(L.backpack), tal = gear(L.talisman);
+  let talFx = (tal && tal.fx) || {};
 
   const p = {
     id: charId, cfg, pos: new Vector3(sp.x, 0, sp.z), yaw: start.yaw || 0, aimYaw: start.yaw || 0, aimDir: new Vector3(Math.sin(start.yaw || 0), 0, Math.cos(start.yaw || 0)),
@@ -45,6 +45,13 @@ export function createPlayer(S, character) {
     p.hp = Math.min(p.hp, p.maxHp); p.stamina = Math.min(p.stamina, sta);
   }
   p.recompute = recompute;
+  // Sandbox: Weste, Helm, Rucksack oder Talisman sofort anlegen
+  p.wear = id => {
+    const g = gear({ id }); if (!g) return false;
+    if (g.kind === 'vest') vest = g; else if (g.kind === 'helmet') helm = g; else if (g.kind === 'backpack') pack = g;
+    else if (g.kind === 'talisman') { tal = g; talFx = p.fx = g.fx || {}; p.perkMax = CONFIG.limits.perks + (talFx.perks || 0); } else return false;
+    recompute(); p.armor = p.maxArmor; if (S.weapons) S.weapons.refresh(); return true;
+  };
   p.hasPerk = id => p.perks.includes(id);
   p.perkFx = (key, def) => { for (const id of p.perks) if (PERKS[id].fx[key] !== undefined) return PERKS[id].fx[key]; return def; };
   p.addPerk = id => {

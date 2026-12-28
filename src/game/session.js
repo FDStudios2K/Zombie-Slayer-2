@@ -1,6 +1,6 @@
 // Session: ein Einsatz von Start bis Extraktion oder Tod. Verbindet alle Teilsysteme.
 import { CONFIG, SKILLS, THREAT } from '../../data/config.js';
-import { EMERGENCY } from '../../data/items.js';
+import { EMERGENCY, ITEMS } from '../../data/items.js';
 import { createRng, clamp, Vector3 } from './util.js';
 import { createPlayer } from './player.js';
 import { createWeapons } from './weapons.js';
@@ -180,11 +180,11 @@ export function createSession(G, opts = {}) {
   S.api = {
     get god() { return S.god; }, set god(v) { S.god = !!v; },
     get freeze() { return S.freeze; }, set freeze(v) { S.freeze = !!v; },
-    giveWeapon: (id, pap = 0) => S.weapons.give(id, pap), giveItem: (id, n) => S.loot.add(id, n),
-    givePerk: id => S.player.addPerk(id), giveGrenades: n => { S.player.grenades = n; },
+    giveWeapon: (id, pap = 0) => S.weapons.give(id, pap), giveItem: (id, n) => S.loot.add(id, n), equip: id => sandboxEquip(S, id), spawnNear: (id, n) => sandboxSpawn(S, id, n),
+    givePerk: id => S.player.addPerk(id), giveGrenades: n => { S.player.grenades += n; },
     spawn: (id, n = 1) => { let c = 0; for (let i = 0; i < n; i++) if (S.rounds.spawnOne(id, { extra: true, force: true })) c++; return c; },
     spawnAt: (id, x, z) => S.enemySys.spawn(id, { x, z, extra: true }),
-    killAll: () => S.enemySys.killAll(), clear: () => S.enemySys.clear(),
+    killAll: () => S.enemySys.killAll(), clear: () => { S.enemySys.clear(); S.bosses.length = 0; S.boss = null; },
     setRound: n => S.rounds.jump(n), spawning: on => { S.rounds.enabled = on; },
     togglePower: () => S.stations.setPower(!S.power), givePoints: (n = 5000) => S.addPoints(n, 'cheat'),
     giveParts: () => S.quest.giveAll(), quest: step => S.quest.goto(step),
@@ -195,6 +195,27 @@ export function createSession(G, opts = {}) {
   };
   S.rounds.begin();
   return S;
+}
+
+// Sandbox: Gegenstand gleich benutzbar machen (anlegen, in den Gürtel, sonst in den Rucksack)
+function sandboxEquip(S, id) {
+  const p = S.player, d = ITEMS[id]; if (!d) return false;
+  if (p.wear(id)) return 'angelegt';
+  if (d.kind !== 'use') return S.loot.add(id, 1) ? 'im Rucksack' : 'Rucksack ist voll';
+  let i = p.belt.findIndex(b => b && (d.grenade ? b.linked : b.id === id)); if (i < 0) i = p.belt.findIndex(b => !b); if (i < 0) i = p.belt[0].linked ? 1 : 0;
+  p.belt[i] = { id, n: d.stack || 1 }; if (d.grenade) { p.grenadeId = d.grenade; p.grenades = d.stack || 1; p.belt[i].linked = true; }
+  return 'im Gürtel';
+}
+// Sandbox: Gegner in Sichtweite auf freien Boden setzen, zuerst links vom Spieler, weil rechts die Tafel liegt
+function sandboxSpawn(S, id, n = 1) {
+  const p = S.player.pos, spots = [];
+  for (let r = 3.5; r < 22 && spots.length < Math.max(n, 40); r += 1.3) for (let k = 0, m = Math.ceil(r * 3.2); k < m && spots.length < Math.max(n, 40); k++) {
+    const a = Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) / m * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+    if (S.nav.isFree(x, z) && S.nav.reachable(x, z) && (r > 14 || S.col.los(p.x, p.z, x, z))) spots.push([x, z]);
+  }
+  if (S.enemySys.def(id)?.family === 'boss') { const q = spots.find(o => Math.hypot(o[0] - p.x, o[1] - p.z) > 5) || spots[0]; return S.bossSys.spawn(id, q ? { at: { pos: { x: q[0], z: q[1] } } } : {}) ? 1 : 0; }
+  let c = 0; for (let i = 0; i < n; i++) { const q = spots[i] || spots[0]; if (q ? S.enemySys.spawn(id, { x: q[0], z: q[1], extra: true }) : S.rounds.spawnOne(id, { extra: true, force: true })) c++; }
+  return c;
 }
 
 const PROJ_COLOR = { acid: '#9ad03a', axe: '#c8c0b0', rubble: '#8a8478', flesh: '#b04030', frag: '#b0b0a0', grenade40: '#ffb060', molotow: '#ff8a30', mine: '#ff3020', hook: '#b0b0b0' };
