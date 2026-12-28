@@ -23,7 +23,7 @@ export const DEFAULT_PAD = {
 
 export const DEFAULTS = {
   v: 1,
-  quality: 'auto',            // low | mid | high | auto
+  quality: 'auto',            // low | mid | high | ultra | auto
   volMaster: .9, volSfx: 1, volAmb: .8, volMusic: .55, volUi: .7,
   aimAssist: .6,              // 0..1
   autoReload: true, autoFire: true,             // rechter Stick schießt beim Zielen

@@ -266,7 +266,7 @@ export function createFloor(ctx) {
         .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, geometryPosition, directLight );\n#if UNROLLED_LOOP_INDEX == 0\ndirectLight.color*=lvN0.y>.8?.10:.6;\n#endif'));
       if (pl) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
         if(lvDamp>.03&&lvN0.y>.9){ vec3 wn=normalize((vec4(normal,0.)*viewMatrix).xyz),wv=normalize(cameraPosition-vWP); float fr=.05+.95*pow(1.-clamp(dot(wn,wv),0.,1.),5.);
-          vec2 su=gl_FragCoord.xy*uRes.zw; su.x=1.-su.x; vec3 pr=textureLod(uRefl,su+wn.xz*vec2(-.30,.30),mix(3.6,.6,lvPud)).rgb; outgoingLight+=(min(pr,vec3(14.))*(fr*2.4+.16)+vec3(.012,.017,.026)*(.6+wn.x*3.))*max(lvPud,lvDamp*.4); }
+          vec2 su=gl_FragCoord.xy*uRes.zw; su.x=1.-su.x; vec3 pr=textureLod(uRefl,su+wn.xz*vec2(-.30,.30),mix(3.6,.6,lvPud)).rgb; outgoingLight+=(min(pr,vec3(14.))*(fr*2.6+.16+.14*lvPud)+vec3(.012,.017,.026)*(.6+wn.x*3.))*max(lvPud,lvDamp*.4); }
         #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => key() + '|gfx' + (mode === 'planar'); m.needsUpdate = true; return m;

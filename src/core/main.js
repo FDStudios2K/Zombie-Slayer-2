@@ -94,7 +94,7 @@ function loop(t) {
 G.step = (n = 1, dt = 1 / 60, draw = true) => { G.gfx.skipDraw = true; for (let i = 0; i < n; i++) { G.gfx.skipDraw = !(draw && i === n - 1); frame(dt); } G.gfx.skipDraw = false; };
 
 events.on('settings', ({ key }) => { if (!G.gfx) return; if (key === 'brightness' || key === '*') G.gfx.setBrightness(EXPOSURE * settings.brightness); if (key === '*') G.gfx.setQuality(settings.quality); });
-events.on('quality', () => G.crowd?.setQuality?.());
+events.on('quality', () => { G.crowd?.setQuality?.(); G.level?.setQuality?.(G.quality); });
 // Bildschirm während des Einsatzes wach halten (wo erlaubt)
 let lock = null; events.on('menu', async ({ on }) => { try { if (on) { await lock?.release(); lock = null; } else lock = await navigator.wakeLock?.request('screen'); } catch { /* nicht erlaubt */ } });
 addEventListener('contextmenu', e => { if (e.target === canvas) e.preventDefault(); });

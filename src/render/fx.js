@@ -257,7 +257,7 @@ export function createFx(ctx) {
     damageFlash(v = 1) { post.state.damage = Math.max(post.state.damage, v); }, lowHealth(v) { post.state.low = v; }, chroma(v) { post.state.chroma = Math.max(post.state.chroma, v); }, radiation(v) { post.state.rad = v; }, desaturate(v) { post.state.desat = v; },
     setLaserColor(c) { laserCol.set(c || 0xff2a1c); },
     clear(all) { for (const e of em) if (e.live && (all || e.end !== Infinity || e.type !== 'fire')) kill(e); for (const h of live.slice()) h.stop(); D.clear(); P.clear(); shells.clear(); gibs.clear(); rd.fill(0); bd.fill(0); rDirty = bDirty = true; rUsed.fill(null); bUsed.fill(null); bUsed[0] = 'laser'; Object.assign(post.state, { damage: 0, low: 0, chroma: 0, rad: 0, desat: 0 }); },
-    setQuality(nq) { q = nq; ps = q.particles.scale; shells.setMax(q.shells, false); gibs.setMax(q.gibs, q.id === 'high'); beamMat.defines.LCOUNT = 3; },
+    setQuality(nq) { q = nq; ps = q.particles.scale; shells.setMax(q.shells, false); gibs.setMax(q.gibs, q.id === 'high' || q.id === 'ultra'); beamMat.defines.LCOUNT = 3; },
     update(dt) { runEmitters(dt); runProj(dt); shells.update(dt); gibs.update(dt); if (bDirty) { bb.needsUpdate = true; bDirty = false; } if (rDirty) { rb.needsUpdate = true; rDirty = false; } },
     _mats: [beamMat, ringMat],
   };

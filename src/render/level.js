@@ -31,26 +31,38 @@ class Geo {
 }
 
 // ---------------------------------------------------------------- Laden
-async function loadImageData(url, size) {
-  const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
-  const w = size || img.naturalWidth, h = size || img.naturalHeight, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const c = cv.getContext('2d', { willReadFrequently: true }); c.imageSmoothingQuality = 'high'; c.drawImage(img, 0, 0, w, h); return c.getImageData(0, 0, w, h);
+// Eine gemeinsame Leinwand, Bilder nacheinander: iOS begrenzt den Speicher aller Leinwände zusammen
+let CV = null, CX = null;
+const loadImg = url => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+async function loadImageData(url, size) {                        // url oder schon laufendes loadImg()
+  const img = await (typeof url === 'string' ? loadImg(url) : url);
+  const w = size || img.naturalWidth, h = size || img.naturalHeight; if (!CV) { CV = document.createElement('canvas'); CX = CV.getContext('2d', { willReadFrequently: true }); }
+  if (CV.width !== w || CV.height !== h) { CV.width = w; CV.height = h; } else CX.clearRect(0, 0, w, h);
+  CX.imageSmoothingQuality = 'high'; CX.drawImage(img, 0, 0, w, h); return CX.getImageData(0, 0, w, h);
 }
+const freeCanvas = () => { if (CV) { CV.width = CV.height = 1; CV = CX = null; } };
 function arrayTex(data, w, h, n, { srgb = false, format = THREE.RGBAFormat, repeat = true, mip = true, aniso = 4 } = {}) {
   const t = new THREE.DataArrayTexture(data, w, h, n); t.format = format; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.generateMipmaps = mip; t.anisotropy = aniso; t.unpackAlignment = 1; t.needsUpdate = true;
   t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t;   // CPU-Kopie freigeben
 }
-async function loadLayers(A, size) {
-  const n = A.layers.length, C = new Uint8Array(size * size * 4 * n), N = new Uint8Array(size * size * 2 * n), avg = [];
-  await Promise.all(A.layers.map(async (name, k) => {
-    const [c, r] = await Promise.all([loadImageData(A.layerPath + name + '_c.webp', size), loadImageData(A.layerPath + name + '_n.webp', size)]);
-    let o = k * size * size * 4, q = k * size * size * 2; const a = [0, 0, 0];
-    for (let i = 0; i < c.data.length; i += 4) { C[o++] = c.data[i]; C[o++] = c.data[i + 1]; C[o++] = c.data[i + 2]; C[o++] = r.data[i + 2]; N[q++] = r.data[i]; N[q++] = r.data[i + 1]; }
-    avg[k] = a;
-  }));
-  return { alb: arrayTex(C, size, size, n, { srgb: true, aniso: 8 }), nrm: arrayTex(N, size, size, n, { format: THREE.RGFormat, aniso: 4 }) };
+/** Farbe+Rauheit je Schicht, dazu Normal (RG) oder mit Höhe (RGBA, für Parallaxe). _n.webp ist ein 2x2-Graubild: Normal X | Normal Y / Rauheit | Höhe */
+async function loadLayers(A, size, { height = false, aniso = 8 } = {}) {
+  const n = A.layers.length, P = size * size, nc = height ? 4 : 2, C = new Uint8Array(P * 4 * n), N = new Uint8Array(P * nc * n), avg = [], S2 = size * 2, get = e => A.layers.map(l => { const p = loadImg(A.layerPath + l + e); p.catch(() => {}); return p; }), nI = get('_n.webp'), cI = get('_c.webp');
+  for (let k = 0; k < n; k++) {
+    const r = (await loadImageData(nI[k], S2)).data, R = (x, y) => (y * S2 + x) * 4;
+    for (let y = 0, i = 0, o = k * P * 4 + 3, q = k * P * nc; y < size; y++) { let a = R(0, y), b = R(size, y), c = R(0, y + size), d = R(size, y + size); for (let x = 0; x < size; x++, i++, a += 4, b += 4, c += 4, d += 4, o += 4, q += nc) { N[q] = r[a]; N[q + 1] = r[b]; C[o] = r[c]; if (height) { N[q + 2] = r[d]; N[q + 3] = 255; } } }
+  }
+  for (let k = 0; k < n; k++) {
+    const c = (await loadImageData(cI[k], size)).data; nI[k] = cI[k] = null; let o = k * P * 4, m = 0;
+    for (let i = 0; i < c.length; i += 4, o += 4) { C[o] = c[i]; C[o + 1] = c[i + 1]; C[o + 2] = c[i + 2]; if (!(i & 60)) m += .2126 * (c[i] / 255) ** 2.2 + .7152 * (c[i + 1] / 255) ** 2.2 + .0722 * (c[i + 2] / 255) ** 2.2; }
+    avg[k] = m / (P / 16);
+  }
+  return { avg, alb: arrayTex(C, size, size, n, { srgb: true, aniso }), nrm: arrayTex(N, size, size, n, { format: height ? THREE.RGBAFormat : THREE.RGFormat, aniso }) };
 }
+// Feinzeichnung aus der Nähe: [Schicht, Wiederholung je Kachel, Stärke Farbe, Stärke Relief, Parallaxentiefe in m]
+const DETAIL = { epoxid: ['beton', 5.3, .55, .5, .014], beton: ['beton', 4.7, .7, .55, .018], betonwand: ['beton', 4.3, .8, .7, .022], wandputz: ['wandputz', 4.6, .6, .6, .02], fliesen: ['beton', 3.7, .3, .15, .01], linoleum: ['beton', 5.1, .45, .4, .01], riffel: ['rost', 2.3, .4, .2, .006], gitter: ['rost', 2.1, .3, .15, 0],
+  asphalt: ['asphalt', 4.3, .7, .7, .02], erde: ['erde', 3.9, .7, .7, .05], schotter: ['schotter', 2.9, .4, .4, .06], metall: ['rost', 2.7, .35, .3, 0], rost: ['rost', 3.3, .6, .5, .006], rostlack: ['rost', 2.9, .5, .4, .005], edelstahl: ['metall', 3.1, .3, .15, 0], holz: ['holz', 2.7, .4, .3, .008], schutt: ['schutt', 3.1, .5, .5, .06], pult: ['metall', 2, 0, 0, 0], stoff: ['stoff', 3, .3, .4, 0], schilder: ['metall', 2, 0, 0, 0] };
 // akw.bin auspacken: gzip, je Block getrennte Byteebenen mit Differenzen (siehe squeeze in tools/map_pack.py)
 async function unsqueeze(buf, meta) {
   const raw = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), out = new Uint8Array(meta.bytes); let q = 0;
@@ -80,21 +92,25 @@ function bakedGeo(buf, c) {
 export async function createLevel(G, mapId = 'akw', opts = {}) {
   const A = opts.assets || (await import('../../data/assets/map.js')).default, M = A.maps[mapId], map = opts.map || (await M.data()).default;
   let PERK = {}; try { PERK = (await import('../../data/perks.js')).PERKS || {}; } catch { /* optional */ }
-  const Q = G.quality || {}, qid = Q.id || 'high', mobile = qid !== 'high', U = levelUniforms(), root = new THREE.Group(); root.name = 'level';
-  const texSize = opts.texSize || Q.levelTex || (mobile ? 512 : 1024), lmSize = opts.lmSize || Q.levelLM || (qid === 'low' ? 1024 : 2048);
+  const Q = G.quality || {}, qid = Q.id || 'high', QT = Q.tex || {}, hasH = !!QT.parallax || !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches), U = levelUniforms(), root = new THREE.Group(); root.name = 'level';
+  // Notbremse für Geräte mit wenig Speicher: bricht das Laden zweimal hintereinander ab (Seite vom System beendet), kommen kleinere Texturen
+  let lean = 1; const mem = v => { try { if (v === undefined) return +localStorage.getItem('zs2.ladeversuch') || 0; if (v) localStorage.setItem('zs2.ladeversuch', v); else localStorage.removeItem('zs2.ladeversuch'); } catch { /* gesperrt */ } return 0; };
+  if (!hasH) { const n = mem(); if (n >= 2) lean = 2; mem(n + 1); setTimeout(() => { if (lean === 1) mem(0); }, 20000); }
+  const texSize = opts.texSize || (QT.level || 1024) / lean, lmSize = opts.lmSize || (QT.lightmap || 2048) / lean;
   let baked = null, tex = null;
   await Promise.all([
     (async () => { if (opts.fallback) return; try { baked = await loadBaked(M, lmSize); } catch (e) { console.warn('[level] keine gebackene Karte, nutze Boxen:', e.message || e); } })(),
-    (async () => { if (opts.noTex) return; try { tex = await loadLayers(A, texSize); } catch (e) { console.warn('[level] Texturen fehlen:', e.message || e.type || e); } })(),
+    (async () => { if (opts.noTex) return; try { tex = await loadLayers(A, texSize, { height: hasH, aniso: QT.aniso || 8 }); } catch (e) { console.warn('[level] Texturen fehlen:', e.message || e.type || e); } })(),
   ]);
+  freeCanvas();
   const L = A.layers, LI = n => Math.max(0, L.indexOf(n));
   // Ersatzfarben + Parameter je Schicht: Farbe(sRGB), Rauheit, Metall, Normalstärke
   const LP = { epoxid: [0x5d6f62, .5, 0, 1], beton: [0x6a6862, .85, 0, 1], wandputz: [0x7a776c, .85, 0, 1], fliesen: [0x8d9088, .4, 0, 1], linoleum: [0x5a5a50, .6, 0, .8], riffel: [0x55585a, .45, .8, 1], gitter: [0x3a3b3c, .5, .8, 1.2], asphalt: [0x2e2f31, .8, 0, 1], erde: [0x37301f, .95, 0, 1], schotter: [0x4a4742, .9, 0, 1], metall: [0x6d7072, .5, .15, 1], rost: [0x5e3a22, .85, .1, 1], edelstahl: [0x8c9296, .35, .9, .7], pult: [0x57605c, .5, .1, 1], holz: [0x5d4a33, .85, 0, 1], stoff: [0x45463c, .95, 0, 1], betonwand: [0x6f6d66, .85, 0, 1], rostlack: [0x6a665c, .7, .1, 1], schutt: [0x5a5751, .9, 0, 1.2], schilder: [0xb8b8b0, .45, 0, .5] };
-  L.forEach((n, i) => { const p = LP[n] || LP.beton; _c.setHex(p[0]); U.uLayerCol.value[i].set(_c.r, _c.g, _c.b, p[1]); U.uLayerPar.value[i].set(p[2], p[3], 2, 0); });
+  L.forEach((n, i) => { const p = LP[n] || LP.beton; _c.setHex(p[0]); U.uLayerCol.value[i].set(_c.r, _c.g, _c.b, p[1]); U.uLayerPar.value[i].set(p[2], p[3], 2, tex ? tex.avg[i] : .15); const d = DETAIL[n] || DETAIL.beton; U.uLayerDet.value[i].set(LI(d[0]), d[1], d[2], d[3]); U.uLayerPom.value[i] = d[4]; });
   if (tex) { U.uAlb.value = tex.alb; U.uNrm.value = tex.nrm; }
   if (baked) { U.uLM.value = baked.lm; U.uLMRange.value = baked.meta.lm.range; }
-  const pages = baked ? baked.meta.lm.pages : 1, lamps = qid === 'low' ? 3 : qid === 'mid' ? 5 : MAX_LAMPS, base = { tex: !!tex, pages, lamps };
-  const mStatic = levelMaterial(U, { ...base, baked: !!baked, macro: qid !== 'low', uvScale: baked ? UV_S : 1 }), mModel = levelMaterial(U, { ...base, uvScale: baked ? UV_S : 1 }), mSimple = levelMaterial(U, base);
+  const pages = baked ? baked.meta.lm.pages : 1, lamps = Q.levelLamps || 5, base = { tex: !!tex, pages, lamps };
+  const mStatic = levelMaterial(U, { ...base, baked: !!baked, macro: qid !== 'low', detail: !!QT.detail, pom: hasH && !!QT.parallax, uvScale: baked ? UV_S : 1 }), mModel = levelMaterial(U, { ...base, uvScale: baked ? UV_S : 1 }), mSimple = levelMaterial(U, base);
   const mats = [mStatic, mModel, mSimple];
 
   const level = {
@@ -110,7 +126,7 @@ export async function createLevel(G, mapId = 'akw', opts = {}) {
     let mDecal = null;
     for (const c of baked.meta.chunks) {
       const g = bakedGeo(baked.buf, c); let m = mStatic;
-      if (c.mat === 'decal') { if (!mDecal) { mDecal = levelMaterial(U, { ...base, baked: true, decal: true, uvScale: UV_S }); mats.push(mDecal); U.uDecal.value = await new THREE.TextureLoader().loadAsync(M.decals); const t = U.uDecal.value; t.flipY = false; t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; } m = mDecal; }
+      if (c.mat === 'decal') { if (!mDecal) { mDecal = levelMaterial(U, { ...base, baked: true, decal: true, uvScale: UV_S }); mats.push(mDecal); U.uDecal.value = await new THREE.TextureLoader().loadAsync(M.decals); const t = U.uDecal.value; t.flipY = false; t.anisotropy = QT.aniso || 4; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; } m = mDecal; }
       const o = add(g, m, { scale: 1 / POS_S, name: c.name, cast: c.mat !== 'decal' }); o.matrixAutoUpdate = false; o.updateMatrix(); if (c.mat === 'decal') o.renderOrder = 1;
     }
   } else buildFallback(map, add, mSimple, LI);
@@ -260,6 +276,7 @@ export async function createLevel(G, mapId = 'akw', opts = {}) {
     if (G.fx && G.fx.fire && !fires.length) for (const l of level.lights) if (l.type === 'fire') fires.push(G.fx.fire(new THREE.Vector3(l.pos.x, .92, l.pos.z), .55, Infinity) || {});
   };
   level.materials = mats; level.stationObj = id => ST[id]?.md.group || null;
+  level.setQuality = q => { const t = q.tex || {}; for (const m of mats) m.userData.setDetail?.(!!t.detail, hasH && !!t.parallax); };
   level.dispose = () => { for (const f of fires) f.stop && f.stop(); root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); mats.forEach(m => m.dispose()); mWater.dispose(); probeTex.dispose(); if (tex) { tex.alb.dispose(); tex.nrm.dispose(); } if (baked) baked.lm.dispose(); root.removeFromParent(); };
   createNav(level, level.col);
   if (G.scene) G.scene.add(root); if (G.weaponMesh) level.attachWeapons(id => G.weaponMesh(id, 0));

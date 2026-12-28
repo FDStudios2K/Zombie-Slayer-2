@@ -79,7 +79,7 @@ html:not([data-device=touch]) .prm{bottom:22%}
 @media(max-height:560px){.h-rnd .blood{--bh:5.2rem}.h-rnd{gap:.5rem}.h-pts .ctr{font-size:1.25rem}.h-bc{grid-template-columns:10.5rem auto;gap:.8rem}.h-tr canvas{width:5.2rem;height:5.2rem}.feed{top:calc(max(.6rem,var(--st)) + 6.1rem)}.msg b{font-size:1.6rem}.amo b{font-size:2.5rem}.h-obj{max-width:12.5rem;font-size:.88rem}.prm{min-height:2.9rem}}
 
 /* Touch-Steuerung */
-#touch{position:fixed;inset:0;z-index:10;display:none;touch-action:none;--b:calc(50px*var(--bs,1));--cx:calc(max(20px,var(--sr0)) + 22px + var(--sr));--cy:calc(max(12px,var(--sb)) + 16px + var(--sr))}
+#touch{position:fixed;inset:0;z-index:10;display:none;touch-action:none;--b:calc(50px*var(--bs,1));--cx:calc(max(20px,var(--sr0)) + 22px + var(--sr));--lx:calc(max(20px,var(--sl)) + 22px + var(--sr));--cy:calc(max(12px,var(--sb)) + 16px + var(--sr))}
 #touch.on{display:block}
 .stick{position:absolute;width:calc(var(--sr)*2);height:calc(var(--sr)*2);margin:calc(var(--sr)*-1);border-radius:50%;opacity:calc(var(--op,.85)*.5);background:radial-gradient(#0a0c0b22 55%,#0a0c0b88);box-shadow:inset 0 0 0 2px #ddd5bf66,0 0 0 1px #0007;pointer-events:none}
 .stick.act{opacity:var(--op,.85)}.stick i{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23%;border-radius:50%;background:radial-gradient(circle at 38% 32%,#6d746c,#262c29 70%);box-shadow:0 0 0 1px #000a,0 2px 6px #0009}
@@ -91,18 +91,16 @@ html:not([data-device=touch]) .prm{bottom:22%}
 .tb::before{content:"";position:absolute;inset:-6px;border-radius:50%}
 .tb .ic{width:1.5rem;height:1.5rem}.tb b{font:500 .66rem/1 var(--fc);margin-top:1px;color:#b9b7a6}
 .tb.dn{background:radial-gradient(#ffd78a,#c07d1c);color:#1c1204;transform:scale(.94)}.tb.dn b{color:#1c1204}.tb.off{opacity:.3}.tb .n{position:absolute;right:-2px;top:-2px;min-width:1.15rem;height:1.15rem;border-radius:.6rem;background:#0b0e0d;box-shadow:0 0 0 1px #59605a;font:600 .8rem/1.15rem var(--fc);text-align:center;color:#e4dcc6;margin:0}
-.tb-dodge{right:calc(var(--cx) + var(--sr)*1.76);bottom:calc(var(--cy) - var(--sr)*.36)}
-.tb-grenade{right:calc(var(--cx) + var(--sr)*1.60);bottom:calc(var(--cy) + var(--sr)*.80)}
-.tb-melee{right:calc(var(--cx) + var(--sr)*.82);bottom:calc(var(--cy) + var(--sr)*1.60)}
-.tb-swap{right:calc(var(--cx) - var(--sr)*.30);bottom:calc(var(--cy) + var(--sr)*1.78)}
-.tb-reload{right:calc(var(--cx) - var(--sr)*1.28);bottom:calc(var(--cy) + var(--sr)*1.24)}
-.tb[class*=tb-]{margin:0;transform:translate(50%,50%)}.tb[class*=tb-].dn{transform:translate(50%,50%) scale(.94)}
+/* Kampf über dem Laufstick, Bewegung und Heilung über dem Zielstick: es drückt immer der Daumen, der gerade nicht zielt bzw. läuft. Gespiegelt für Linkshänder (#touch.left) */
+.tb-grenade{left:calc(var(--lx) + var(--sr)*0.34);bottom:calc(var(--cy) + var(--sr)*1.86)}.tb-melee{left:calc(var(--lx) + var(--sr)*1.36);bottom:calc(var(--cy) + var(--sr)*1.34)}.tb-reload{left:calc(var(--lx) + var(--sr)*1.86);bottom:calc(var(--cy) + var(--sr)*0.36)}.tb-swap{left:calc(var(--lx) - var(--sr)*0.72);bottom:calc(var(--cy) + var(--sr)*1.66)}
+.tb-dodge{right:calc(var(--cx) + var(--sr)*0.95);bottom:calc(var(--cy) + var(--sr)*1.62)}.tb-belt1{right:calc(var(--cx) - var(--sr)*0.26);bottom:calc(var(--cy) + var(--sr)*1.90)}.tb-belt2{right:calc(var(--cx) - var(--sr)*1.10);bottom:calc(var(--cy) + var(--sr)*1.46)}
+.tb-dodge{--b:calc(60px*var(--bs,1))}.tb-grenade{--b:calc(56px*var(--bs,1))}.tb-belt1,.tb-belt2{--b:calc(46px*var(--bs,1))}
+#touch:not(.left) :is(.tb-grenade,.tb-melee,.tb-reload,.tb-swap),#touch.left :is(.tb-dodge,.tb-belt1,.tb-belt2){--tx:-50%}
+#touch.left :is(.tb-grenade,.tb-melee,.tb-reload,.tb-swap){left:auto}#touch.left :is(.tb-dodge,.tb-belt1,.tb-belt2){right:auto}
+#touch.left .tb-grenade{right:calc(var(--cx) + var(--sr)*0.34);bottom:calc(var(--cy) + var(--sr)*1.86)}#touch.left .tb-melee{right:calc(var(--cx) + var(--sr)*1.36);bottom:calc(var(--cy) + var(--sr)*1.34)}#touch.left .tb-reload{right:calc(var(--cx) + var(--sr)*1.86);bottom:calc(var(--cy) + var(--sr)*0.36)}#touch.left .tb-swap{right:calc(var(--cx) - var(--sr)*0.72);bottom:calc(var(--cy) + var(--sr)*1.66)}
+#touch.left .tb-dodge{left:calc(var(--lx) + var(--sr)*0.95);bottom:calc(var(--cy) + var(--sr)*1.62)}#touch.left .tb-belt1{left:calc(var(--lx) - var(--sr)*0.26);bottom:calc(var(--cy) + var(--sr)*1.90)}#touch.left .tb-belt2{left:calc(var(--lx) - var(--sr)*1.10);bottom:calc(var(--cy) + var(--sr)*1.46)}
+.tb[class*=tb-]{margin:0;transform:translate(var(--tx,50%),50%)}.tb[class*=tb-].dn{transform:translate(var(--tx,50%),50%) scale(.94)}
 .tb-pause{right:calc(max(.8rem,var(--sr0)) + 1.35rem);top:max(.6rem,var(--st));--b:2.7rem;transform:translate(50%,0)!important}
 .tb-flashlight{right:calc(max(.8rem,var(--sr0)) + 1.35rem);top:calc(max(.6rem,var(--st)) + 3.4rem);--b:2.5rem;transform:translate(50%,0)!important}
-.tb-belt1,.tb-belt2{--b:2.7rem;left:calc(max(20px,var(--sl)) + 22px);bottom:calc(var(--cy) + var(--sr)*1.5)}.tb-belt2{left:calc(max(20px,var(--sl)) + 22px + 3.4rem)}
-.tb-belt1,.tb-belt2{transform:translate(-50%,50%)!important}
 #touch.left .stick.l{left:calc(100% - var(--cx))}#touch.left .stick.r{left:calc(max(20px,var(--sl)) + 22px + var(--sr))}
-#touch.left .tb-dodge,#touch.left .tb-grenade,#touch.left .tb-melee,#touch.left .tb-swap,#touch.left .tb-reload{right:auto;transform:translate(-50%,50%)}
-#touch.left .tb-dodge{left:calc(var(--cx) + var(--sr)*1.76)}#touch.left .tb-grenade{left:calc(var(--cx) + var(--sr)*1.60)}#touch.left .tb-melee{left:calc(var(--cx) + var(--sr)*.82)}#touch.left .tb-swap{left:calc(var(--cx) - var(--sr)*.30)}#touch.left .tb-reload{left:calc(var(--cx) - var(--sr)*1.28)}
-#touch.left .tb-belt1{left:auto;right:calc(max(20px,var(--sr0)) + 22px)}#touch.left .tb-belt2{left:auto;right:calc(max(20px,var(--sr0)) + 22px + 3.4rem)}
 @media(max-width:760px){.wnm{max-width:5.6rem;font-size:.85rem}.wnm>:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}html[data-device=touch] .wnm .blt,html[data-device=touch] .blt{display:none}}

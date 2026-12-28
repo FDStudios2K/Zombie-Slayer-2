@@ -143,7 +143,7 @@ export function createMenuScene(G) {
     },
     render(renderer) {                                          // eigenes MSAA-Ziel, dann Ausgabe mit Tonwertkurve, Vignette, Korn
       const o = { tm: renderer.toneMapping, ex: renderer.toneMappingExposure, sm: renderer.shadowMap.enabled, sa: renderer.shadowMap.autoUpdate, ac: renderer.autoClear };
-      renderer.getDrawingBufferSize(V2); if (!rt || rt.width !== V2.x || rt.height !== V2.y) { rt?.dispose(); rt = new THREE.WebGLRenderTarget(V2.x, V2.y, { type: THREE.HalfFloatType, samples: 4 }); out.uniforms.t.value = rt.texture; }
+      renderer.getDrawingBufferSize(V2); { const k = Math.sqrt(1.9e6 / (V2.x * V2.y)); if (k < 1 && navigator.maxTouchPoints > 1) V2.multiplyScalar(k).round(); } if (!rt || rt.width !== V2.x || rt.height !== V2.y) { rt?.dispose(); rt = new THREE.WebGLRenderTarget(V2.x, V2.y, { type: THREE.HalfFloatType, samples: 4 }); out.uniforms.t.value = rt.texture; }
       renderer.autoClear = true; renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = true; renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null);
       renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2; out.uniforms.s.value = t % 10; renderer.render(outScene, outCam);
       renderer.toneMapping = o.tm; renderer.toneMappingExposure = o.ex; renderer.shadowMap.enabled = o.sm; renderer.shadowMap.autoUpdate = o.sa; renderer.autoClear = o.ac;

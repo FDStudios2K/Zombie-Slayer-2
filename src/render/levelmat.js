@@ -8,7 +8,8 @@ export function levelUniforms() {
   return {
     uTime: { value: 0 }, uPower: { value: 0 }, uFlick: { value: 1 },
     uAlb: { value: null }, uNrm: { value: null }, uLM: { value: null }, uLMRange: { value: 6 }, uLMGain: { value: new THREE.Vector2(1, 1) },
-    uLayerCol: { value: Array.from({ length: MAX_LAYERS }, () => new THREE.Vector4(.3, .3, .3, .8)) }, uLayerPar: { value: v4(MAX_LAYERS) }, // x Metall, y Normalstärke, z Kachelgröße (m)
+    uLayerCol: { value: Array.from({ length: MAX_LAYERS }, () => new THREE.Vector4(.3, .3, .3, .8)) }, uLayerPar: { value: v4(MAX_LAYERS) }, // x Metall, y Normalstärke, z Kachelgröße (m), w mittlere Helligkeit
+    uLayerDet: { value: v4(MAX_LAYERS) }, uLayerPom: { value: new Array(MAX_LAYERS).fill(0) }, // Feinzeichnung (Schicht, Wiederholung, Farbe, Relief), Parallaxentiefe in m
     uProbe: { value: null }, uProbeR: { value: new THREE.Vector4(0, 0, 1, 1) }, uProbeGain: { value: 1 },
     uCutP: { value: new THREE.Vector4(0, 0, 0, 0) }, uCutC: { value: new THREE.Vector3(0, 20, 0) },
     uLampP: { value: v4(MAX_LAMPS) }, uLampC: { value: v4(MAX_LAMPS) }, uLampB: { value: v4(MAX_LAMPS) },
@@ -56,7 +57,7 @@ uniform vec4 uCutP; uniform vec3 uCutC;
 uniform vec4 uLampP[${MAX_LAMPS}]; uniform vec4 uLampC[${MAX_LAMPS}]; uniform vec4 uLampB[${MAX_LAMPS}];
 uniform vec4 uGlow;
 #ifdef LV_TEX
-uniform sampler2DArray uAlb; uniform sampler2DArray uNrm;
+uniform sampler2DArray uAlb; uniform sampler2DArray uNrm; uniform vec4 uLayerDet[${MAX_LAYERS}]; uniform float uLayerPom[${MAX_LAYERS}];
 #endif
 #ifdef LV_BAKED
 uniform sampler2DArray uLM;
@@ -77,7 +78,7 @@ void lvCut(vec3 w, float wide) {
   vec3 P0 = uCutP.xyz + vec3(0., .9, 0.), d = uCutC - P0; float t = dot(w - P0, d) / dot(d, d);
   if (t <= .015) return;
   vec3 q = w - (P0 + d * t); q.x *= mix(1., .75, wide);
-  float R = mix(1.05, 2.7, wide) * (1. - t * .75), k = (1. - smoothstep(R * .74, R, length(q))) * smoothstep(lo, lo + .3, w.y) * smoothstep(.015, .05, t);
+  float R = mix(1.05, 2.7, wide) * (1. - t * .75), k = (1. - smoothstep(R * .88, R, length(q))) * smoothstep(lo, lo + .3, w.y) * smoothstep(.015, .05, t);
   if (k * uCutP.w * 1.03 > lvIGN(gl_FragCoord.xy)) discard;
 }
 `;
@@ -94,12 +95,35 @@ vec3 lvAlb, lvTex = vec3(1.); float lvDirt = 0., lvMac = 1.;
   lvAlb = lvD.rgb * lvD.rgb; lvAlb *= vTint.rgb * 2.; lvRough = .75;
 #else
   #ifdef LV_TEX
-    vec4 lvT = texture(uAlb, vec3(vUvL, vLayer)); vec3 lvNt = texture(uNrm, vec3(vUvL, vLayer)).rgb;
+    vec2 lvUV = vUvL, lvGx = dFdx(vUvL), lvGy = dFdy(vUvL); float lvCav = 1.;
+    #ifdef LV_MACRO
+    vec2 mp = vec2(vWP.x + vWP.z * step(abs(vWN.y), .5), abs(vWN.y) > .5 ? vWP.z : vWP.y); float mk = smoothstep(.44, .56, lvNoise(mp * .31 + 3.7) + (lvNoise(mp * 2.3) - .5) * .35); vec2 lvO2 = vec2(.5, .375);
+    #ifdef LV_POM
+    float lvPm = uLayerPom[lvL];
+    if (vFlag == 1. && lvPm > 0.) { // Parallaxe: Sichtstrahl durch das Höhenfeld (B der Normalschicht), Tiefe in Metern
+      vec3 V = cameraPosition - vWP; float vd = length(V); V /= vd; vec3 Ng = normalize(vWN), q0 = dFdx(vWP), q1 = dFdy(vWP), cu = cross(q1, Ng), cv = cross(Ng, q0); float dt = dot(q0, cu);
+      if (abs(dt) > 1e-12) {
+        float vn = max(dot(V, Ng), .25); vec3 S = -(V - Ng * dot(V, Ng)) / vn * lvPm; vec2 st = vec2(dot(S, cu * lvGx.x + cv * lvGy.x), dot(S, cu * lvGx.y + cv * lvGy.y)) / dt;
+        vec2 u0 = vUvL + (mk > .5 ? lvO2 : vec2(0.)); const int NS = 12; float ds = 1. / float(NS), d = 0., hp = 1. - textureGrad(uNrm, vec3(u0, vLayer), lvGx, lvGy).b, dp = 0., h = hp; bool hit = false;
+        for (int i = 0; i < NS; i++) { if (d >= h) { hit = true; break; } dp = d; hp = h; d += ds; h = 1. - textureGrad(uNrm, vec3(u0 + st * d, vLayer), lvGx, lvGy).b; }
+        float a = h - d, b = hp - dp; d = d - ds * clamp(a / min(a - b, -1e-4), 0., 1.); d = clamp(d, 0., 1.); lvUV += st * d; lvCav = 1. - .5 * smoothstep(.45, 1., d);
+      }
+    }
+    #endif
+    #endif
+    vec4 lvT = textureGrad(uAlb, vec3(lvUV, vLayer), lvGx, lvGy); vec3 lvNt = textureGrad(uNrm, vec3(lvUV, vLayer), lvGx, lvGy).rgb;
     #ifdef LV_MACRO
     if (vFlag == 1.) { // gegen sichtbare Wiederholung: zweite, versetzte Probe über Rauschen gemischt
-      vec2 mp = vec2(vWP.x + vWP.z * step(abs(vWN.y), .5), abs(vWN.y) > .5 ? vWP.z : vWP.y), gx = dFdx(vUvL), gy = dFdy(vUvL); float mk = smoothstep(.44, .56, lvNoise(mp * .31 + 3.7) + (lvNoise(mp * 2.3) - .5) * .35);
-      vec2 u2 = vUvL + vec2(.5, .375); lvT = mix(lvT, textureGrad(uAlb, vec3(u2, vLayer), gx, gy), mk); lvNt = mix(lvNt, textureGrad(uNrm, vec3(u2, vLayer), gx, gy).rgb, mk);
+      if (mk > .002) { vec2 u2 = lvUV + lvO2; lvT = mix(lvT, textureGrad(uAlb, vec3(u2, vLayer), lvGx, lvGy), mk); lvNt = mix(lvNt, textureGrad(uNrm, vec3(u2, vLayer), lvGx, lvGy).rgb, mk); }
       float dr = lvNoise(mp * .47 + 11.) * .5 + lvNoise(mp * 1.31) * .27 + lvNoise(mp * 3.7) * .15 + lvNoise(mp * 11.3) * .08; lvDirt = smoothstep(.46, .74, dr); lvMac = .8 + .42 * lvNoise(mp * .19 + 40.);
+    }
+    #endif
+    lvT.rgb *= lvCav;
+    #ifdef LV_DETAIL
+    { // Feinzeichnung: dieselbe Art Oberfläche noch einmal viel kleiner gekachelt, nur als Abweichung vom Mittelwert
+      vec4 dp = uLayerDet[lvL]; if (dp.z + dp.w > 0.) { mat2 rm = mat2(.857, .515, -.515, .857) * dp.y; vec2 ud = rm * lvUV, dx = rm * lvGx, dy = rm * lvGy;
+        vec4 dc = textureGrad(uAlb, vec3(ud, dp.x), dx, dy); vec2 dn = textureGrad(uNrm, vec3(ud, dp.x), dx, dy).rg * 2. - 1.; float dl = dot(dc.rgb, vec3(.2126, .7152, .0722)) / max(uLayerPar[int(dp.x)].w, .01);
+        lvT.rgb *= mix(1., clamp(dl, .35, 1.9), dp.z); lvNt.rg += transpose(mat2(.857, .515, -.515, .857)) * dn * dp.w * .5; }
     }
     #endif
     lvAlb = lvT.rgb * lvMac * mix(vec3(1.), vec3(.50, .43, .33), lvDirt * .8); lvTex = lvT.rgb; lvRough = clamp(lvT.a + lvDirt * .22, 0., 1.);
@@ -126,7 +150,7 @@ if (lvN0.y > .92 && vWP.y < .06 && vWP.y > -.2) {
   #else
   lvWet = vTint.a * uWet;
   #endif
-  lvPud = smoothstep(.0, .17, n - (.90 - lvWet * .40)) * step(.01, lvWet);
+  lvPud = smoothstep(.0, .095, n - (.90 - lvWet * .40)) * step(.01, lvWet);
   lvPud *= 1. - smoothstep(.5, .9, length(lvNxy)) * .5;
 }
 float lvDamp = clamp(lvWet * .55 + lvPud, 0., 1.);
@@ -183,7 +207,7 @@ export function levelMaterial(U, opts = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: opts.double ? THREE.DoubleSide : THREE.FrontSide, shadowSide: THREE.DoubleSide });
   const glow = opts.glow || { value: new THREE.Vector4(0, 0, 0, 0) };
   const D = m.defines = { ...m.defines, LV_LAMPS: Math.min(MAX_LAMPS, opts.lamps ?? 5), LV_PAGES: (opts.pages || 1).toFixed(1), LV_FLAGSCALE: '127.', LV_UVSCALE: (opts.uvScale || 1).toFixed(1) };
-  if (opts.tex) D.LV_TEX = ''; if (opts.baked) D.LV_BAKED = ''; if (opts.wind) D.LV_WIND = ''; if (opts.nocut) D.LV_NOCUT = ''; if (opts.macro) D.LV_MACRO = '';
+  if (opts.tex) D.LV_TEX = ''; if (opts.baked) D.LV_BAKED = ''; if (opts.wind) D.LV_WIND = ''; if (opts.nocut) D.LV_NOCUT = ''; if (opts.macro) D.LV_MACRO = ''; if (opts.detail) D.LV_DETAIL = ''; if (opts.pom) D.LV_POM = '';
   if (opts.decal) { D.LV_DECAL = ''; m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
   m.userData.glow = glow; m.userData.level = true;
   m.onBeforeCompile = sh => {
@@ -195,7 +219,9 @@ export function levelMaterial(U, opts = {}) {
       .replace('#include <lights_fragment_maps>', FRAG_LIGHT).replace('#include <lights_fragment_end>', FRAG_END);
     m.userData.shader = sh;
   };
-  const key = 'lv' + JSON.stringify(D); m.customProgramCacheKey = () => key;
+  m.customProgramCacheKey = () => 'lv' + JSON.stringify(D);
+  /** Feinzeichnung/Parallaxe nachträglich umschalten (Wechsel der Qualitätsstufe) */
+  m.userData.setDetail = (detail, pom) => { if (!('LV_MACRO' in D)) return; const on = (k, v) => { if (v) D[k] = ''; else delete D[k]; }; on('LV_DETAIL', detail); on('LV_POM', pom); m.needsUpdate = true; };
   return m;
 }
 

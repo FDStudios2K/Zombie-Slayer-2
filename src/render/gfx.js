@@ -34,13 +34,14 @@ export function createGfx(G, canvas) {
   const ctx = { G, renderer, scene, fxScene, canvas, U, tex, q: QUALITY.mid, isOutside: () => false };
   const cam = ctx.cam = createCamera(ctx), floor = createFloor(ctx), los = createLos(ctx), lights = ctx.lights = createLights(ctx), weather = ctx.weather = createWeather(ctx), decals = ctx.decals = createDecals(ctx), particles = ctx.particles = createParticles(ctx), post = ctx.post = createPost(ctx), fx = createFx(ctx);
   G.fx = fx;
-  let q = null, mode = 'auto', scale = 1, baseW = 1, baseH = 1, refl = null, level = null, zone = null, playerSet = false, warmed = false;
+  let q = null, mode = 'auto', scale = 1, baseW = 1, baseH = 1, outW = 1, outH = 1, refl = null, level = null, zone = null, playerSet = false, warmed = false;
   const rcam = new THREE.PerspectiveCamera(), stats = { fps: 60, frameMs: 16, drawCalls: 0, tris: 0, scale: 1, cpuMs: 0, width: 0, height: 0, gpu: '' };
   const losP = new THREE.Vector3();
 
   // --- Erkennung ---
   function gpuName() { try { const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch (e) { return ''; } }
-  const touch = () => (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 1100;
+  // Notebooks mit Touchbildschirm sind keine Tablets: es zählt der Hauptzeiger
+  const touch = () => (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 1100 && !(window.matchMedia && matchMedia('(pointer: fine)').matches && !/iphone|ipad|android/i.test(navigator.userAgent) && !/apple|mac/i.test(navigator.platform || ''));
   function detect() {
     const n = stats.gpu = gpuName(); if (touch()) { const small = (navigator.hardwareConcurrency || 4) <= 4 && !/apple/i.test(n); const m = GPU_RULES.find(r => r[0].test(n)); return small || (m && m[1] === 'low') ? 'low' : 'mid'; }
     const m = GPU_RULES.find(r => r[0].test(n)); return m ? m[1] : 'mid';
@@ -70,11 +71,13 @@ export function createGfx(G, canvas) {
   const mark = () => { dirty = true; };
   function resize() {
     if (!q) return; const w = view.w = canvas.clientWidth || window.innerWidth || 1280, h = view.h = canvas.clientHeight || window.innerHeight || 720;
-    let pr = Math.min(window.devicePixelRatio || 1, q.pixelRatio); const u = G.settings && G.settings.renderScale; if (u) pr *= u; const px = w * h * pr * pr; if (px > q.maxPixels) pr *= Math.sqrt(q.maxPixels / px);
-    baseW = Math.max(16, Math.round(w * pr)); baseH = Math.max(16, Math.round(h * pr)); renderer.setPixelRatio(1); renderer.setSize(baseW, baseH, false); camera.aspect = w / h; camera.updateProjectionMatrix(); sized();
+    // Leinwand in Bildschirmauflösung (outRatio/outPixels), gerechnet wird mit pixelRatio/maxPixels; die Differenz überbrückt post.js (Hochrechnen)
+    const dpr = window.devicePixelRatio || 1, u = (G.settings && G.settings.renderScale) || 1, lim = { ...q, ...(touch() ? null : q.desktop) }, cap = (r, m) => { r = Math.min(dpr, r); const px = w * h * r * r; return px > m ? r * Math.sqrt(m / px) : r; };
+    const pr = cap(lim.pixelRatio, lim.maxPixels) * u, po = Math.max(pr, cap(lim.outRatio || lim.pixelRatio, lim.outPixels || lim.maxPixels)); outW = Math.max(16, Math.round(w * po)); outH = Math.max(16, Math.round(h * po));
+    baseW = Math.max(16, Math.round(w * pr)); baseH = Math.max(16, Math.round(h * pr)); renderer.setPixelRatio(1); renderer.setSize(outW, outH, false); camera.aspect = w / h; camera.updateProjectionMatrix(); sized();
   }
   function sized() {
-    const w = Math.round(baseW * scale / 4) * 4, h = Math.round(baseH * scale / 4) * 4; post.setSize(w, h); stats.scale = scale; stats.width = w; stats.height = h;
+    const w = scale === 1 ? baseW : Math.round(baseW * scale / 4) * 4, h = scale === 1 ? baseH : Math.round(baseH * scale / 4) * 4; if (post.outW !== outW || post.outH !== outH) { post.outW = outW; post.outH = outH; post.invalidate(); } post.setSize(w, h); stats.scale = scale; stats.width = w; stats.height = h;
     if (q.reflection.mode === 'planar') { const rw = Math.round(w * q.reflection.scale), rh = Math.round(h * q.reflection.scale); if (!refl) { refl = new THREE.WebGLRenderTarget(rw, rh, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); U.uRefl.value = refl.texture; } else refl.setSize(rw, rh); }
   }
   // Dynamische Auflösung: senkt schnell, hebt vorsichtig, merkt sich gescheiterte Stufen
@@ -124,7 +127,7 @@ export function createGfx(G, canvas) {
     renderer.setRenderTarget(post.T.scene); try { await renderer.compileAsync(scene, camera); renderer.setRenderTarget(post.T.fx); await renderer.compileAsync(fxScene, camera); } catch (e) { console.warn('[gfx] warmup', e); }
     const st = { ...post.state }, tr = cam.trauma; if (!quick) { fx.explosion(p, 3); fx.blood(p, d, 1); fx.muzzle(p, d, 'rifle'); fx.shell(p, d); fx.gib(p, d, 3); fx.ring(p, 1); fx.tracer(p, d.clone().multiplyScalar(5)); const h = fx.fire(p, 1, .1); frame(.02, .016); frame(.2, .016); h.stop(); fx.clear(); cam.shake(-1); } else frame(.001, .016);
     Object.assign(post.state, st); renderer.setRenderTarget(null);
-    if (mode === 'auto' && !quick && !touch()) { const ms = stats.benchMs = benchmark(); const i = QUALITY_ORDER.indexOf(q.id); if (ms > BENCH.downMs && i > 0) apply(QUALITY[QUALITY_ORDER[i - 1]]); else if (ms < BENCH.upMs && i < 2) apply(QUALITY[QUALITY_ORDER[i + 1]]); }
+    if (mode === 'auto' && !quick && !touch()) { const ms = stats.benchMs = benchmark(); const i = QUALITY_ORDER.indexOf(q.id); if (ms > BENCH.downMs && i > 0) apply(QUALITY[QUALITY_ORDER[i - 1]]); else if (ms < BENCH.upMs && i < QUALITY_ORDER.length - 1) apply(QUALITY[QUALITY_ORDER[i + 1]]); }
     lastT = performance.now(); hold = 60; return q.id;
   }
   const flashlight = lights.flashlight;
