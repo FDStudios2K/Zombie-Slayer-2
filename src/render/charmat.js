@@ -111,7 +111,7 @@ uniform sampler2D uBadge; uniform mat4 uBadgeM; uniform float uBadgeOn; float zs
 #ifdef ZS_FEIN
 uniform highp sampler2DArray uFein; vec3 zsFn = vec3(0.); vec4 zsFd = vec4(0.);
 // je Zone: Schicht, Kachel in m, Stärke Relief, Stärke Helligkeit (Oberteil, Hose, Weste, Leder, Haar, Haut)
-const vec4 ZF[6] = vec4[6](vec4(0., .20, 1.0, .20), vec4(1., .15, 1.1, .16), vec4(2., .17, 1.25, .22), vec4(3., .24, 1.1, .16), vec4(5., .05, .0, .0), vec4(4., .085, .14, .03));
+const vec4 ZF[6] = vec4[6](vec4(0., .20, 1.0, .20), vec4(1., .15, 1.1, .16), vec4(2., .17, 1.25, .22), vec4(3., .24, 1.1, .16), vec4(5., .05, .0, .0), vec4(4., .085, .34, .05));
 #endif
 #endif
 `;
@@ -145,7 +145,7 @@ vec4 zn = texture2D(uNoise, vMapUv * 3. + vSeed), zg = texture2D(uNoise, vBP.xy 
     zsFd = vec4(ax ? gx.zy : ay ? gx.xz : gx.xy, ax ? gy.zy : ay ? gy.xz : gy.xy) / F.y; vec3 f = textureGrad(uFein, vec3(cuv / F.y, F.x), zsFd.xy, zsFd.zw).rgb;
     zsFn = vec3((f.r * 2. - 1.) * F.z, (1. - f.g * 2.) * F.z, 1.); c0 *= 1. + (f.b - .5) * 2. * F.w * 2.; zsOrm.g = clamp(zsOrm.g + (.5 - f.b) * .3, .2, 1.); }
 #endif
-  zsOrm.g = mix(mix(zsOrm.g, max(zsOrm.g, .66), wz[4]), clamp(zsOrm.g, .34, .62), zsSkin); if (zsAuge > .5) zsOrm.g = .10;
+  zsOrm.g = mix(mix(zsOrm.g, max(zsOrm.g, .66), wz[4]), clamp(zsOrm.g, .40, .62), zsSkin); if (zsAuge > .5) zsOrm.g = .10;
   float edge = smoothstep(.55, .95, zg.g + (1. - zsAO) * .35) , wr = uWear * (smoothstep(.52, .75, zn.g) * .55 + zn.a * .9 * uWear); c0 = mix(c0, mix(vec3(dot(c0, vec3(.33))) * 1.35 + .02, c0 * 1.4, .4), clamp(wr, 0., .8) * cloth);
   float dl = uDirt * (smoothstep(1.35, .0, vBP.y) * .75 + .35) * smoothstep(.25, .72, zg.r + (1. - zsAO) * .5); c0 = mix(c0, vec3(.052, .040, .027) * (.7 + zn.g * .8), clamp(dl, 0., .88)); zsOrm.g = mix(zsOrm.g, .95, dl * .7);
   { float l = dot(c0, vec3(.2126, .7152, .0722)); c0 = max(vec3(0.), mix(vec3(l), c0, 1. + (1. - uFigK) * .5)); }

@@ -90,5 +90,4 @@ Die Grafikkarten-Seite lässt sich hier nicht messen. Echte Bildraten zeigt der 
 | Effekt | Niedrig, Mittel | Hoch, Ultra am PC |
 |---|---|---|
 | Bewegliche Finger, Waffe an der Schulter, eigener Griff je Waffe | ja | ja |
-| Neue Köpfe von Viktor und Lena | ja | ja |
-| Haare und Bart aus einzelnen Strähnen | nur im Menü | nur im Menü |
+| Weicheres Licht auf der Haut von Viktor und Lena | ja | ja |
