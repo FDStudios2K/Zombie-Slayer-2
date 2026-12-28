@@ -5,7 +5,7 @@ import { createSettings } from './settings.js';
 import { createSave } from './save.js';
 import { createCloud } from './cloud.js';
 import { createInput } from './input.js';
-import { createFullscreen } from './fullscreen.js';
+import { createFullscreen } from './vollbild.js';
 import { createAudio, attachAudioEvents } from './audio.js';
 import { createGfx } from '../render/gfx.js';
 import { createLevel } from '../render/level.js';
