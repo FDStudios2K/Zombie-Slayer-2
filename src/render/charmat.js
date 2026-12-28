@@ -116,7 +116,7 @@ const vec4 ZF[6] = vec4[6](vec4(0., .20, 1.0, .20), vec4(1., .15, 1.1, .16), vec
 #endif
 `;
 // Haar- und Wimpernkarten: Deckung je Bildpunkt nachschaerfen (Kantenglaettung ueber die MSAA-Proben)
-const HAAR = `float zsHaar(float a, vec2 uv){ if (uv.x < .7495 || uv.y < .666 || uv.y > .917) return 1.; vec2 d = fwidth(uv) * vec2(4096., 3072.); float l = max(0., log2(max(max(d.x, d.y), 1e-4))); a *= 1. + l * .22; return clamp((a - .46) / max(fwidth(a), .02) + .5, 0., 1.); }
+const HAAR = `float zsHaar(float a, vec2 uv){ if (uv.x < .7495 || uv.y < .666 || uv.y > .917) return 1.; vec2 d = fwidth(uv) * vec2(4096., 3072.); float l = max(0., log2(max(max(d.x, d.y), 1e-4))); float sch = clamp((a - .46) / max(fwidth(a), .02) + .5, 0., 1.), roh = clamp(a * (1.12 + l * .05), 0., 1.); float r = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); return clamp(mix(sch, roh, smoothstep(.3, 1.3, l)) + (r - .5) * .22, 0., 1.); }
 `;
 const FMAP = `
 #include <map_fragment>
