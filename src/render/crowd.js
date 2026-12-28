@@ -1,7 +1,7 @@
 // Instanziertes Skinning: alle Knochenmatrizen in einer DataTexture (eine Zeile je Figur), ein Draw Call je Typ+LOD+Variante.
 import * as THREE from '../../vendor/three.module.js';
 import CHAR_ASSETS from '../../data/assets/chars.js';
-import { BONES, PARENT, LIMBS, LIMB_BONES, HOLDS, POSE_HOLD, GRIPS, FINGERS, rigOf } from '../../data/rigs.js';
+import { BONES, PARENT, LIMBS, LIMB_BONES, HOLDS, POSE_HOLD, GRIPS, FINGERS, HANDS, rigOf } from '../../data/rigs.js';
 import { NB, Layer, UP, LOW, loadAnims, blend, qmul, qrot } from './anim.js';
 import { loadCharGlb, loadStaticGlb } from './charload.js';
 import { createRagdoll, stepRagdoll } from './ragdoll.js';
@@ -161,12 +161,15 @@ export function createCrowd(G) {
     if (a.gnd) for (let i = 1; i < T.nb * 3; i += 3) a.x[i] += a.gnd;
     for (const e of T.xfeet) { const d = e.y - a.x[e.f * 3 + 1]; if (d > 0 && F.c && F.c.ground) { a.x[e.f * 3 + 1] += d; a.x[e.k * 3 + 1] += d * .5; } }
     if (T.rig.hand) longArms(a, T.rig, dt);
-    const F1 = T.fing; if (a.hold_ && !a.hold_.off) { holdWeapon(a, dt); if (F1) { const k = a.hold_.gp; fingers(a, 0, FINGERS[k.l === 'griff' || k.l === 'buegel' ? 'faust' : k.l], a.lw); fingers(a, 1, FINGERS[k.faust ? 'faust' : 'griff'], a.holdW); } } else { const ph = a.full.c && POSE_HOLD[a.full.c.name]; if (ph && ph.wrists) setWrists(a, ph.wrists); if (F1) { fingers(a, 0, FINGERS.offen, 1); fingers(a, 1, FINGERS[ph && ph.finger || 'offen'], 1); } }
+    const F1 = T.fing; if (a.hold_ && !a.hold_.off) { holdWeapon(a, dt); if (F1) { const k = a.hold_.gp, hf = a.hold_.hf; fingers(a, 0, hf ? hf.L.f : FINGERS[k.l === 'griff' || k.l === 'buegel' ? 'faust' : k.l], a.lw); fingers(a, 1, hf ? trigger(a, hf) : FINGERS[k.faust ? 'faust' : 'griff'], a.holdW); } } else { const ph = a.full.c && POSE_HOLD[a.full.c.name]; if (ph && ph.wrists) setWrists(a, ph.wrists); if (F1) { fingers(a, 0, FINGERS.offen, 1); fingers(a, 1, FINGERS[ph && ph.finger || 'offen'], 1); } }
   }
+  // Zeigefinger: gesenkt gestreckt am Rahmen, im Anschlag am Abzug
+  const TF = [0, 1, 2, 3, 4].map(() => [0, 0, 0, 0, 0]);
+  function trigger(a, hf) { const w = a.readyW, e = w * w * (3 - 2 * w); for (let f = 0; f < 5; f++) for (let j = 0; j < 5; j++) TF[f][j] = f === 1 ? hf.Z[j] + (hf.R.f[1][j] - hf.Z[j]) * e : hf.R.f[f][j]; return TF; }
   // Fingerglieder beugen (Achsen aus dem Modell, Handraum), w = Anteil gegen die lockere Hand
   function fingers(a, i, P, w) {
     const h = i ? 12 : 8, off = a.T.off, x = a.x, g = a.g, N = FINGERS.offen;
-    for (const f of a.T.fing[i]) { const b = f.b, p = f.j ? b - 1 : h, n = N[f.f][f.j], o = b * 3; axq(t4, f.ax[0], f.ax[1], f.ax[2], (n + (P[f.f][f.j] - n) * w) * D2R); qrot(x, o, g, p * 4, off[o], off[o + 1], off[o + 2]); for (let e = 0; e < 3; e++) x[o + e] += x[p * 3 + e]; qmul(g, b * 4, g, p * 4, t4, 0); }
+    for (const f of a.T.fing[i]) { const b = f.b, p = f.j ? b - 1 : h, n = N[f.f][f.j], o = b * 3; axq(t4, f.ax[0], f.ax[1], f.ax[2], (n + (P[f.f][f.j] - n) * w) * D2R); qrot(x, o, g, p * 4, off[o], off[o + 1], off[o + 2]); for (let e = 0; e < 3; e++) x[o + e] += x[p * 3 + e]; if (!f.j && P[f.f].length > 3) { axq(u4, 1, 0, 0, P[f.f][4] * w * D2R); qmul(t4, 0, u4, 0, t4, 0); axq(u4, 0, 1, 0, P[f.f][3] * w * (i ? -1 : 1) * D2R); qmul(t4, 0, u4, 0, t4, 0); } qmul(g, b * 4, g, p * 4, t4, 0); }
   }
   // Bein ab: Huefte absenken gibt es nur beim Kriechen (GAME wechselt auf crawl); sonst leichtes Einknicken
   function legLoss(a) { if (a.full.c && a.full.c.name !== 'crawl') a.r[1] *= .97; }
@@ -211,12 +214,15 @@ export function createCrowd(G) {
   // Haltung fuer Clip und Griffart waehlen und den Oberkoerper eindrehen (vor der Vorwaertskinematik)
   function stance(a) {
     const h = a.hold_, cn = a.full.c ? a.full.c.name : '', k = cn + h.grip;
-    if (h.key !== k) { h.key = k; const id = (h.mesh.userData || {}).id, gp = h.gp = { ...GRIPS.std, ...GRIPS[id] }, gn = gp.as || h.grip, P = POSE_HOLD[cn], H0 = { ...(HOLDS[gn] || HOLDS.rifle), ...(gp.turn && { turn: gp.turn }) }, o = P && (P[gn] || P.all); h.off = !!(P && P.off); h.posed = !!o; h.H = o ? { ...H0, ...o } : H0; h.lp = gp.lp ? new THREE.Vector3(...gp.lp) : h.gl; h.back = gp.back ?? (h.mesh.userData || {}).back ?? .28; }
+    if (h.key !== k) { h.key = k; const id = (h.mesh.userData || {}).id, gp = h.gp = { ...GRIPS.std, ...GRIPS[id] }, gn = gp.as || h.grip, P = POSE_HOLD[cn], H0 = { ...(HOLDS[gn] || HOLDS.rifle), ...(gp.turn && { turn: gp.turn }) }, o = P && (P[gn] || gn === 'klinge' && P.pistol || P.all); h.off = !!(P && P.off); h.posed = !!o; h.H = o ? { ...H0, ...o } : H0; h.hf = (HANDS[id] || 0)[a.id] || null; h.size = (HANDS[id] || 0).size || 1; h.lp = gp.lp ? new THREE.Vector3(...gp.lp) : h.gl; h.back = gp.back ?? (h.mesh.userData || {}).back ?? .28; }
     if (h.off) return; const rw = a.readyW, e = rw * rw * (3 - 2 * rw), t = -(h.H.turn[1] + (h.H.turn[0] - h.H.turn[1]) * e) * D2R * a.holdW;
     if (t) { addRot(a.q, 1, 0, 1, 0, t * .45); addRot(a.q, 2, 0, 1, 0, t * .55); addRot(a.q, 3, 0, 1, 0, -t * .45); addRot(a.q, 4, 0, 1, 0, -t * .45); }
     const c = (h.H.cheek || 0) * e * a.holdW; if (c) { addRot(a.q, 3, 1, 0, 0, .12 * c); addRot(a.q, 4, 1, 0, 0, .08 * c); addRot(a.q, 3, 0, 0, 1, .10 * c); addRot(a.q, 4, 0, 0, 1, .14 * c); }   // Wange an den Schaft
+    if (h.H.duck && e) { const k = h.H.duck * e * a.holdW; addRot(a.q, 2, 1, 0, 0, k * .5); addRot(a.q, 3, 1, 0, 0, k * .5); addRot(a.q, 4, 1, 0, 0, -k * .4); }   // Kopf hinter die Visierung, leicht vorgebeugt
     if (cn === 'run_p' || cn === 'sprint_p') addRot(a.q, 4, 1, 0, 0, .24);   // Blick geradeaus statt nach oben
   }
+  // berechnete Hand aus HANDS: P2 = Handgelenk, W2 = Fingerrichtung, W3 = Handruecken
+  function handFit(f, size, sg) { LQ.fromArray(f.q); W2.set(sg, 0, 0).applyQuaternion(LQ).applyQuaternion(WQ); W3.set(0, 1, 0).applyQuaternion(LQ).applyQuaternion(WQ); P2.fromArray(f.p).multiplyScalar(1 / size).applyMatrix4(WM); }
   function holdWeapon(a, dt) {
     const T = a.T, h = a.hold_, x = a.x, arm = T.arm, cn = a.full.c ? a.full.c.name : ''; if (h.off) return; const H = h.H;
     const relaxed = h.posed || cn === 'sprint_p' || cn === 'roll_p' || cn === 'pose_menu' || cn === 'crawl' || cn === 'revive_p' || cn === 'die_p';
@@ -226,7 +232,7 @@ export function createCrowd(G) {
     // Rahmen: Mitte zwischen den Schultern, Achsen aus yaw + Zielwinkel; gesenkt folgt er dem Brustkorb
     O.set((x[18] + x[30]) / 2, (x[19] + x[31]) / 2, (x[20] + x[32]) / 2);
     const up = a.upper.c, uw = up ? a.upper.w : 0, un = up ? up.name : '', ut = up ? a.upper.t / up.dur : 0; let py = a.ap, yw = a.ay, roll = 0, lx = 0, lz = 0, ly = 0;
-    if (un.startsWith('reload')) { const k = smooth(0, .12, ut) * (1 - smooth(.86, 1, ut)) * uw; py += (H.stock ? .20 : .32) * k; yw += .30 * k; roll += .45 * k; ly -= .10 * k; }
+    if (un.startsWith('reload')) { const k = smooth(0, .12, ut) * (1 - smooth(.86, 1, ut)) * uw; py += (H.stock ? .20 : .32) * k; yw += .30 * k; roll += .45 * k; ly -= .10 * k; if (h.hf && !H.stock) { lz -= .30 * k; ly -= .14 * k; } }   // Pistole zum Nachladen vor die Brust ziehen
     if (un === 'melee_p') { const k = smooth(0, .25, ut) * (1 - smooth(.25, .42, ut)) * uw, j = smooth(.25, .42, ut) * (1 - smooth(.5, 1, ut)) * uw; yw += -.9 * k + .75 * j; lz += -.25 * k + .42 * j; roll += 1.1 * (j + k); }
     EU.set(-py + (1 - e) * H.pitch * D2R - a.rec * H.kick[1] * D2R, yw + (1 - e) * H.yaw * D2R, roll + (1 - e) * H.roll * D2R, 'YXZ'); WQ.setFromEuler(EU);
     const br = Math.sin(time * 1.7 + a.seed * 6) * .006, bob = a.v > .4 ? Math.sin((a.full.t / (a.full.c ? a.full.c.dur : 1)) * Math.PI * 4) * .012 : 0;
@@ -235,24 +241,27 @@ export function createCrowd(G) {
       const p0 = H.pocket[0], p1 = H.pocket[1], hs = T.height; W2.set(x[18] - x[30], 0, x[20] - x[32]).normalize(); W3.set(-W2.z, 0, W2.x); W1.set(x[30], x[31], x[32]).addScaledVector(W2, (p1[0] + (p0[0] - p1[0]) * e + (h.gp.px || 0)) * hs / 1.8).addScaledVector(W3, (p1[2] + (p0[2] - p1[2]) * e) * hs / 1.8 + (h.gp.px ? 0 : Math.max(0, .30 - h.back)));   // kurzer Schaft: Griff nie in der Weste
       W1.y += (p1[1] + (p0[1] - p1[1]) * e) * hs / 1.8 + (br + bob) * arm; P2.set(0, -h.gp.y, h.back - a.rec * H.kick[0]).multiplyScalar(s).applyQuaternion(WQ); W1.add(P2); P2.set(lx, ly * .6, lz).multiplyScalar(arm).applyQuaternion(QR); W1.add(P2);
     } else { const lo = H.low, am = H.aim || lo; W1.set(lo[0] + (am[0] - lo[0]) * e, lo[1] + (am[1] - lo[1]) * e + br + bob + ly, lo[2] + (am[2] - lo[2]) * e + lz - a.rec * H.kick[0]).multiplyScalar(arm).applyQuaternion(QR).add(O); if (e > 0) W1.y += Math.sin(py) * .2 * arm * e; } // Griffpunkt in Armlaengen
-    WM.compose(W1, WQ, S1.set(s, s, s)); P1.copy(h.gr).applyMatrix4(WM);
+    const sz = s * h.size; WM.compose(W1, WQ, S1.set(sz, sz, sz)); P1.copy(h.gr).applyMatrix4(WM);
     // rechte Hand: Finger nach vorn unten, Handflaeche nach links
     const gp = h.gp, hs = T.height / 1.8, ra = gp.r * D2R; W2.set(.16, -Math.sin(ra), Math.cos(ra)).normalize().applyQuaternion(WQ); W3.set(-1, .10, .16).applyQuaternion(WQ); P2.copy(P1).addScaledVector(W2, -.084 * hs).addScaledVector(W3, .026 * hs);
+    if (h.hf) handFit(h.hf.R, h.size, -1);
     Pole.fromArray(H.elbowR).applyQuaternion(QR); ikArm(a, -1, P2, Pole, P1.copy(W2).negate(), W3, a.holdW); P1.copy(h.gr).applyMatrix4(WM);
     // linke Hand: Vorderschaft / beim Nachladen zum Magazin und zur Weste / beim Werfen frei
     let lw = a.holdW; if (un === 'throw_p') lw *= 1 - uw * smooth(0, .1, ut) * (1 - smooth(.88, 1, ut));
     if (H.one) lw = 0; a.lw = lw; if (lw > .001 && !(a.mask & 4)) {
-      P1.copy(h.lp).applyMatrix4(WM);
+      if (h.hf) { handFit(h.hf.L, h.size, 1); LP.copy(P2); L1v.copy(W2); L2v.copy(W3); L3v.copy(L1v).multiplyScalar(-.084 * hs).addScaledVector(L2v, .032 * hs); P1.copy(LP).sub(L3v); } else P1.copy(h.lp).applyMatrix4(WM);
       if (un.startsWith('reload')) {
         const k = uw, mag = W3.set(h.gr.x, h.gr.y - .06, h.gr.z + (h.grip === 'pistol' ? .02 : .16)).applyMatrix4(WM), belt = P2.set(.04 * T.height, -.35 * T.height, .125 * T.height).applyQuaternion(QR).add(O);
         const a1 = smooth(.06, .2, ut), b1 = smooth(.24, .42, ut), c1 = smooth(.48, .66, ut), d3 = smooth(.78, .94, ut); W2.copy(P1).lerp(mag, a1).lerp(belt, b1).lerp(mag, c1).lerp(P1, d3); P1.lerp(W2, k);
       }
+      if (h.hf) { P1.add(L3v); W2.copy(L1v); W3.copy(L2v); } else {
       const l = gp.l, wd = gp.w * s + .016 * hs; // Fingerrichtung, Handruecken, Abstand der Handflaeche
       if (l === 'stuetz') { W2.set(-.42, -.30, .86); W3.set(.80, .35, .42); } else if (l === 'griff') { W2.set(-.22, -.10, .96); W3.set(1, .05, .22); } else if (l === 'buegel') { W2.set(-.90, -.35, .20); W3.set(.30, .95, 0); } else { W2.set(-.74, -.34, .58); W3.set(.52, -.85, .10); }
       W2.normalize().applyQuaternion(WQ); W3.normalize().applyQuaternion(WQ); P1.addScaledVector(W2, -(l === 'schaft' ? .076 : .084) * hs).addScaledVector(W3, l === 'schaft' ? .014 * hs : l === 'stuetz' ? .045 * hs : wd);
       if (l === 'schaft' && h.lp.z > .12) { // Arm zu kurz: Hand am Schaft entlang zurueck, bis sie wirklich anliegt (nie frei in der Luft)
         const R = T.arm * .975, D = d1.set(0, 0, 1).applyQuaternion(WQ), v = d2.set(P1.x - x[18], P1.y - x[19], P1.z - x[20]), vd = v.dot(D), c = v.lengthSq() - R * R;
         if (c > 0) P1.addScaledVector(D, -Math.min(vd - Math.sqrt(Math.max(0, vd * vd - c)), (h.lp.z - .12) * s));
+      }
       }
       Pole.fromArray(H.elbowL).applyQuaternion(QR); ikArm(a, 1, P1, Pole, W2, W3, lw);
     }
