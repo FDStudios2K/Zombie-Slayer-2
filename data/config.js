@@ -116,5 +116,5 @@ export const SKILLS = {
 
 // ===== Schwierigkeit durch mitgebrachte Ausrüstung =====
 // threat = 1 + perScore * Ausrüstungswert (Summe der "score"-Werte + Stufen)
-export const VERSION = '1.6.5';     // wird im Menü und in der Sandbox angezeigt, bei jeder Ausgabe erhöhen
+export const VERSION = '1.6.6';     // wird im Menü und in der Sandbox angezeigt, bei jeder Ausgabe erhöhen
 export const THREAT = { perScore: 0.035, hp: 0.75, dmg: 0.28, speed: 0.12, special: 0.9, max: 3.2 };

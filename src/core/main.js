@@ -100,4 +100,5 @@ events.on('quality', () => { G.crowd?.setQuality?.(); G.level?.setQuality?.(G.qu
 let lock = null; events.on('menu', async ({ on }) => { try { if (on) { await lock?.release(); lock = null; } else lock = await navigator.wakeLock?.request('screen'); } catch { /* nicht erlaubt */ } });
 addEventListener('contextmenu', e => { if (e.target === canvas) e.preventDefault(); });
 
+performance.setResourceTimingBufferSize?.(2000);
 boot().catch(e => { console.error(e); fail('Laden fehlgeschlagen', 'Bitte die Seite neu laden. ' + (e && e.message || e)); });

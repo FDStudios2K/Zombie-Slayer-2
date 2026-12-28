@@ -17,8 +17,9 @@ async function start() {   // Seite wird geöffnet: neueste Liste, bei schlechte
 }
 const bereit = async () => liste ||= await gemerkt('_aktuell') || await vomServer().catch(() => null);
 
+const zuegig = (u, o) => { const a = new AbortController(), t = setTimeout(() => a.abort(), 12000); return fetch(u, { ...o, signal: a.signal }).finally(() => clearTimeout(t)); };   // antwortet der Server zwölf Sekunden gar nicht, neu versuchen statt ewig warten
 async function vomNetz(p, h) {   // geprüft, sonst ungeprüft (Server stellt gerade um) und dann nicht gespeichert
-  let r = await fetch(url(p) + '?v=' + h), letzte = null;
+  let r = await zuegig(url(p) + '?v=' + h).catch(() => zuegig(url(p) + '?v=' + h + '&n=1')), letzte = null;
   for (let i = 0; i < 2; i++) {
     if (r.ok) { const b = await r.arrayBuffer(), a = new Response(b, { headers: { 'Content-Type': r.headers.get('Content-Type') || 'application/octet-stream' } }); if (await summe(b) === h) return [a, true]; letzte = a; }
     if (!i) r = await fetch(url(p), { cache: 'no-store' });

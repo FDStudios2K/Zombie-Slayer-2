@@ -35,6 +35,29 @@ html,body{margin:0;height:100%;background:#0a0c0b;color:#ddd5bf;overflow:hidden;
 <div id="ui"></div>
 <div id="loading"><h1>Zombie Slayer <span>2</span></h1><p id="ltip"></p><div class="lt"><span id="ltxt">Wird geladen</span><span id="lpct"></span></div><div class="lb"><i id="lbar"></i></div></div>
 <noscript>Dieses Spiel braucht JavaScript.</noscript>
+<script>
+// Wächter für den Ladebildschirm (bewusst ohne Module, läuft auch, wenn das Spiel selbst nicht lädt): Fehlt eine Datei oder geht es lange nicht weiter, einmal selbst mit leerem Zwischenspeicher neu laden, danach Knopf anbieten
+(() => {
+  const L = document.getElementById('loading'), T = document.getElementById('ltxt'), P = document.getElementById('ltip'), B = document.getElementById('lbar'); let stand = '', still = 0, k = null, menue = false, fest = false;
+  const app = !!document.querySelector('link[rel=manifest]'), merk = v => { try { const a = sessionStorage.getItem('zs2.wacht'); if (v !== undefined) sessionStorage.setItem('zs2.wacht', v); return a; } catch { return '1'; } };
+  const neu = async () => {
+    const weg = (async () => { try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const n of await caches.keys()) if (n.startsWith('zs2-')) await caches.delete(n); } catch { } })();
+    await Promise.race([weg, new Promise(r => setTimeout(r, 4000))]); if (app) location.replace(location.pathname + '?frisch=' + Date.now()); else location.reload();
+  };
+  const melden = (t, d) => {
+    if (!menue && merk() !== '1') { merk('1'); T.textContent = 'Wird neu gestartet'; neu(); return; }
+    if (k) return; k = document.createElement('div'); k.style.cssText = 'margin:0 0 18px'; k.innerHTML = '<b></b><p></p><button type="button" style="font:inherit;padding:10px 18px;background:#24302b;color:#ddd5bf;border:1px solid #6d7a72;cursor:pointer">Neu laden</button>';
+    k.children[0].textContent = t; k.children[1].textContent = d; k.children[2].onclick = neu; L.insertBefore(k, P);
+  };
+  addEventListener('error', e => { if (e.target && e.target.tagName === 'SCRIPT') { melden('Eine Datei konnte nicht geladen werden', 'Der Spielstand bleibt erhalten.'); fest = true; } }, true);
+  setInterval(() => {   // zählt nur, solange die Seite sichtbar ist und nicht gerade rechnet
+    if (globalThis.ZS2 && ZS2.ui && ZS2.ui.mode === 'menu' && !menue) { menue = true; merk(''); }
+    if (L.hidden || L.classList.contains('out') || document.hidden) { still = 0; if (k) { k.remove(); k = null; } return; }
+    const s = T.textContent + B.style.width + performance.getEntriesByType('resource').length; if (s !== stand) { stand = s; still = 0; if (k && !fest) { k.remove(); k = null; } return; }
+    if (++still === (menue ? 60 : 30)) melden('Das Laden hängt', 'Seit ' + still + ' Sekunden geht es nicht weiter. Der Spielstand bleibt erhalten.');
+  }, 1000);
+})();
+</script>
 <script type="module" src="./src/core/main.js"></script>
 <script type="module" src="./app.js"></script>
 </body>
