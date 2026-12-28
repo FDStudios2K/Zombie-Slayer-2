@@ -168,6 +168,7 @@ const FNRM = `
 `;
 // Haut: Licht dringt ein, die Schattengrenze wird weich und rötlich
 const FSKIN = `
+{ float z = dot(reflectedLight.directDiffuse, vec3(.2126, .7152, .0722)); if (z > .19) { float k = .19 * (1. + log(z / .19) * .66) / z; reflectedLight.directDiffuse *= k; reflectedLight.directSpecular *= mix(1., k, .7); } }   // dicht an Lampen nicht ausbrennen
 #ifdef ZS_CUSTOM
 if (zsSkin > .02) { vec3 lw = vec3(.2126, .7152, .0722); float x = dot(reflectedLight.directDiffuse, lw) / max(dot(diffuseColor.rgb, lw), .01); reflectedLight.directDiffuse *= mix(vec3(1.), mix(vec3(1.45, .84, .68), vec3(1.), smoothstep(.0, .5, x)), zsSkin); }
 #endif

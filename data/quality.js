@@ -1,4 +1,5 @@
 // tex: level = Kantenlänge der Bodentexturen, detail = Feinzeichnung aus der Nähe, parallax = echte Tiefe in Fugen und Rissen (Faktor), aniso = Schärfe bei schrägem Blick
+// scans = fotorealistische Requisiten (nur am PC geladen). film = Tiefenzeichnung, Kontrast und kräftigere Farben in der Endbearbeitung (0..1); crowd.texPc = Figurentexturen am PC (Bosse doppelt)
 // pixelRatio/maxPixels = gerechnete Auflösung, outRatio/outPixels = Leinwand; ist die Leinwand größer, rechnet post.js kantenscharf hoch. desktop = Abweichungen am PC
 // Qualitätsstufen als reine Daten. Neue Stufe = neuer Eintrag. GFX, crowd.js (CHAR) und session.js (GAME) lesen von hier.
 export const QUALITY = {
@@ -35,7 +36,7 @@ export const QUALITY = {
     crowd: { lod0: 15, lod1: 24, maxAlive: 24, normalMaps: true },
   },
   high: {
-    id: 'high', name: 'Hoch', targetFps: 60,
+    id: 'high', name: 'Hoch', scans: true, targetFps: 60,
     pixelRatio: 2.0, maxPixels: 3.7e6, outRatio: 2, outPixels: 8.3e6, minScale: 0.55, dynamicRes: true, levelLamps: 8,
     tex: { level: 1024, lightmap: 2048, aniso: 16, detail: true, parallax: 1 },
     aa: 'msaa', msaa: 4,
@@ -44,14 +45,14 @@ export const QUALITY = {
     volume: { scale: 0.5, steps: 24, shadow: true, lights: 8, fog: 1 },
     ao: { scale: 0.75, samples: 16, radius: 0.7, strength: 1.25 }, bloom: { levels: 6, strength: 0.9 },
     reflection: { mode: 'planar', scale: 0.5, lights: 8 },                 // echte Spiegelung + Leuchtquellen
-    tiltShift: 0, chroma: 0.6, grain: 0.4, sharpen: 0.7,
+    tiltShift: 0, chroma: 0.6, grain: 0.32, film: 1, sharpen: 0.8,
     particles: { scale: 1, fxRes: 1, smoke: 900, fire: 260, flame: 220, sprite: 2200, lights: 8 },
     decals: { max: 700, contact: 140 }, shells: 200, gibs: 110, corpses: 36,
     weather: { rain: 4200, splash: 900, dust: 360, ripples: true },
-    crowd: { lod0: 14, lod1: 28, maxAlive: 36, normalMaps: true },
+    crowd: { lod0: 14, lod1: 28, maxAlive: 36, normalMaps: true, texPc: 2048 },
   },
   ultra: {
-    id: 'ultra', name: 'Ultra', targetFps: 60,
+    id: 'ultra', name: 'Ultra', scans: true, targetFps: 60,
     pixelRatio: 2.0, maxPixels: 8.3e6, outRatio: 2, outPixels: 8.3e6, minScale: 0.55, dynamicRes: true, levelLamps: 8,
     tex: { level: 1024, lightmap: 2048, aniso: 16, detail: true, parallax: 1 },
     aa: 'msaa', msaa: 4,
@@ -60,11 +61,11 @@ export const QUALITY = {
     volume: { scale: 0.5, steps: 28, shadow: true, lights: 8, fog: 1 },
     ao: { scale: 0.75, samples: 16, radius: 0.7, strength: 1.25 }, bloom: { levels: 6, strength: 0.9 },
     reflection: { mode: 'planar', scale: 0.6, lights: 8 },                 // echte Spiegelung + Leuchtquellen
-    tiltShift: 0, chroma: 0.6, grain: 0.28, sharpen: 0.7,
+    tiltShift: 0, chroma: 0.6, grain: 0.22, film: 1, sharpen: 0.85,
     particles: { scale: 1, fxRes: 1, smoke: 1300, fire: 340, flame: 280, sprite: 3000, lights: 8 },
     decals: { max: 1200, contact: 160 }, shells: 320, gibs: 160, corpses: 60,
     weather: { rain: 6000, splash: 1300, dust: 600, ripples: true },
-    crowd: { lod0: 26, lod1: 44, maxAlive: 36, normalMaps: true },
+    crowd: { lod0: 20, lod1: 40, maxAlive: 36, normalMaps: true, texPc: 2048 },
   },
 };
 export const QUALITY_ORDER = ['low', 'mid', 'high', 'ultra'];

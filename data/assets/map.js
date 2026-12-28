@@ -5,7 +5,7 @@ export default {
       data: () => import('../maps/akw.js'),
       geo: './assets/maps/akw.bin', meta: './assets/maps/akw.json',
       lightmaps: { off: './assets/maps/akw_off.webp', on: './assets/maps/akw_on.webp' },
-      decals: './assets/tex/decals.webp',
+      decals: './assets/tex/decals.webp', scans: './assets/maps/scans.glb',
     },
   },
   // Texturschichten: Reihenfolge = Schichtindex im Array. <name>_c.webp (Farbe) und <name>_n.webp (Normal XY, Rauheit)

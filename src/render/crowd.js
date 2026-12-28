@@ -54,7 +54,7 @@ export function createCrowd(G) {
     if (loading.has(key)) return loading.get(key);
     const p = (async () => {
       const A = CHAR_ASSETS.chars[id]; if (!A) { console.warn('Figur unbekannt:', id); return null; }
-      const glb = await loadCharGlb(o.hi && A.hi ? A.hi : A.glb, { size: quality().texSize || 1024, mask: o.custom ? A.mask : null });
+      const glb = await loadCharGlb(o.hi && A.hi ? A.hi : A.glb, { size: (matchMedia('(pointer: fine)').matches && quality().texPc * (id[0] === 'b' ? 2 : 1)) || quality().texSize || 1024, mask: o.custom ? A.mask : null });
       const T = buildType(id, glb, o); T.scale = A.scale || 1; T.info = A; types.set(key, T); return T;
     })(); loading.set(key, p); p.catch(() => loading.delete(key)); return p;
   }

@@ -363,6 +363,38 @@ export default {
     { k: 'busch', x: 21.6, z: 25.6 }, { k: 'busch', x: 22, z: 18.6 }, { k: 'busch', x: 21.4, z: 11 }, { k: 'busch', x: 15.6, z: 32 }, { k: 'busch', x: 6, z: 32.4 }, { k: 'busch', x: -47, z: -24 }, { k: 'busch', x: -47, z: -12.4 },
   ],
 
+  // ------------------------------------------------------------------ Fotorealistische Requisiten (assets/maps/scans.glb, nur Hoch/Ultra am PC)
+  // swap: ersetzt die gebackene Fassung der Requisite. cut = Kasten [x0, y0, z0, x1, y1, z1] in ihren Koordinaten, put = Modelle darin, mehrere Listen = Auswahl nach Lage.
+  // Modell: [Name, x, z, Drehung, { y, s: Größe, sx, lie: liegend, c: Helligkeit }]. add = zusätzliche Einzelstücke in Weltkoordinaten.
+  scans: {
+    swap: {
+      fass: { cut: [-.4, -.05, -.4, .4, 1.05, .4], put: [[['fass_a', 0, 0, .8]], [['fass_c', 0, 0, 2.1]], [['fass_b', 0, 0, 1.3, { s: 1.12 }]]] },
+      'fass:liegend': { cut: [-.65, -.05, -.65, .65, .75, .65], put: [[['fass_a', 0, 0, .3, { lie: 1 }]]] },
+      fassgruppe: { cut: [-.72, -.05, -.5, .74, 1.05, .92], put: [
+        [['fass_a', -.33, -.1, .4], ['fass_a', .34, 0, 2.6], ['fass_c', 0, .52, 1.1]], [['fass_c', -.33, -.1, 1.7], ['fass_b', .34, 0, 2.6, { s: 1.12 }], ['fass_c', 0, .52, 4]], [['fass_b', -.33, -.1, 1.7, { s: 1.12 }], ['fass_c', .34, 0, .6], ['fass_a', 0, .52, 5]]] },
+      feuertonne: { cut: [-.42, -.05, -.42, .42, 1.1, .42], put: [[['fass_c', 0, 0, 1]]] },
+      leitwand: { cut: [-1.6, -.05, -.36, 1.6, 1, .36], put: [[['sperre', -.77, 0, 0, { s: .96 }], ['sperre', .77, .02, 3.14, { s: .96 }]]] },
+      kisten: { cut: [-.95, -.05, -.72, .85, 1.55, .72], put: [[['mkiste', -.08, -.3, 0], ['mkiste', -.04, .28, .04], ['mkiste', -.05, -.28, 3.12, { y: .465 }], ['mkiste', -.12, .26, 3.2, { y: .465 }], ['kiste', -.3, .02, 1.35, { y: .93, s: .92 }], ['munikiste', .42, -.2, .5, { y: .93, s: 1.35 }], ['munikiste', .42, .12, .2, { y: .93, s: 1.35 }]]] },
+      regal: { cut: [-1.24, .1, -.34, 1.24, 2.4, .34], put: [[['gestell', -.6, 0, 0, { sx: 1.28 }], ['gestell', .6, 0, 0, { sx: 1.28 }], ['karton', -.9, 0, 1.5, { y: .94 }], ['karton', -.45, .02, 1.7, { y: .94, s: .9 }], ['behaelter', .3, 0, 1.57, { y: .44 }], ['behaelter', .9, 0, 1.62, { y: .44 }], ['werkzeug', .4, .05, .2, { y: .94 }], ['sani', .92, .05, -.1, { y: .94 }], ['sani', .92, .05, .06, { y: 1.04 }], ['kanister', -1, .04, .3, { y: .44 }], ['kanister', -.6, 0, 1.2, { y: .44 }], ['funk', -.5, 0, .1, { y: 1.42 }], ['karton', .5, 0, 1.6, { y: 1.42 }], ['korb', -.95, 0, 0, { y: 1.42 }], ['korb', 1, 0, .1, { y: 1.42 }]]] },
+      rollwagen: { cut: [-.6, -.05, -.4, .6, 1.4, .4], put: [[['wagen', 0, 0, 0, { s: .92 }], ['werkzeug', -.2, 0, .3, { y: .83 }], ['kanister', .3, .02, 1.2, { y: .17, s: .85 }]], [['wagen', 0, 0, 3.14, { s: .92 }], ['sani', .1, 0, .2, { y: .83 }], ['karton', -.15, 0, 1.5, { y: .17, s: .9 }]]] },
+      koffer: { cut: [-.3, -.05, -.3, .3, .5, .3], put: [[['werkzeug', 0, 0, 0, { s: 1.1 }]]] },
+      feuerloescher: { cut: [-.24, .7, -.02, .26, 1.42, .34], put: [[['loescher', 0, .16, 0, { y: .74, s: .9 }]]] },
+      wandkasten: { cut: [-.34, 1.05, -.02, .34, 1.93, .24], put: [[['sicherung', 0, .16, 0, { y: 1.06, s: 1.5 }]]] },
+      palette: { put: [[['zement', -.32, -.02, .05, { y: .12 }], ['zement', .2, 0, 3.2, { y: .12 }], ['zement', -.3, .02, 3.1, { y: .29 }], ['zement', .18, -.02, .1, { y: .29 }], ['zement', -.06, 0, 1.5, { y: .46 }]], [['kiste', -.28, 0, 0, { y: .12, s: .9 }], ['kiste', .28, 0, 3.1, { y: .12, s: .9 }], ['karton', .1, .1, .7, { y: .54 }]]] },
+      labortisch: { put: [[['mikroskop', .42, .75, 1.4, { y: .92 }], ['laptop', -.4, .9, -1.4, { y: .92, s: .62 }], ['sani', -.42, -2.1, 1.5, { y: .92 }], ['korb', .4, 2.0, .2, { y: .92, s: .85 }]], [['mikroskop', -.42, .3, -1.5, { y: .92 }], ['mikroskop', .42, 1.2, 1.7, { y: .92 }], ['laptop', .42, -.5, 1.5, { y: .92, s: .62 }]]] },
+      autowrack: { put: [[['reifen', 1.5, 1.7, .4, { lie: 1 }], ['reifen', 1.42, 1.62, 1.4, { lie: 1, y: .16 }]]] },
+    },
+    add: [
+      ['kanister', -44.4, 4.4, .4], ['kanister', -40.7, 4.5, 1.7], ['aggregat', -44.3, -10.3, 1.5], ['kanister', -43.5, -10.5, .3], ['werkzeug', -38.6, -10.5, .4], ['kamera', -29.4, -10.6, .8, { y: 3.0 }],
+      ['karton', -44.4, -11.6, .3], ['karton', -43.9, -11.5, 1.2], ['karton', -44.2, -11.5, .8, { y: .34 }], ['gas', -13.5, -33.9, 0], ['gas', -13.6, -33.4, 1], ['karre', -13.6, -30.6, 4.7], ['werkzeug', -27.7, -15.2, .8], ['schild', -21, -12.4, .4], ['behaelter', -44.4, -34.3, .2], ['behaelter', -43.8, -34.4, .1], ['behaelter', -44.1, -34.4, 1.5, { y: .42 }],
+      ['tonne', 18.5, -5.6, 1.6], ['tonne', 2.5, 18.0, .2], ['tonne', 33.4, -18.4, .4], ['sack', 2.5, 18.7, .5], ['sack', 18.5, -6.3, 2], ['schild', 9.2, -6.4, .5], ['schild', 12, 27.4, 2.6], ['rollstuhl', 21.2, -6.3, 2.3], ['gas', 20.0, -5.6, 0], ['gas', 20.4, -5.5, 1.4],
+      ['stuhl', -16.7, 19.5, 2.2], ['stuhl', -14.4, 19.8, 3.6], ['stuhl', -38.4, 30.6, -.9], ['kiste', -3.2, 26.7, .5, { s: .9 }], ['munikiste', -20.2, 19.3, .4, { s: 1.3 }], ['munikiste', -20.3, 21.6, 1.1, { s: 1.3 }], ['sani', -20.4, 20.4, 1.4],
+      ['sack', 1.4, 34.3, .3], ['sack', .8, 34.4, 1.9], ['sack', 1.3, 33.7, 4], ['sack', -11.3, 31.2, 2.2], ['sack', -10.9, 30.6, .9], ['tonne', 1.4, 6.0, 1.7], ['sack', 1.4, 6.8, .4], ['reifen', -44.2, 6.1, .2, { lie: 1 }], ['reifen', -44.1, 6.2, 1, { lie: 1, y: .16 }], ['reifen', -44.2, 6.1, 2, { lie: 1, y: .32 }],
+      ['stromkasten', 40.6, -27.0, -1.571], ['stromkasten', 40.6, -28.1, -1.571], ['karre', 33.6, -34.2, 3.3], ['korb', 19.6, -19.7, .1], ['korb', 19.6, -19.7, .3, { y: .25 }], ['behaelter', 20.3, -19.6, 1.5], ['werkzeug', 40.4, -9.2, 1.2], ['kanister', 34.5, -1.0, .6], ['kanister', 34.6, -.6, 1.9],
+      ['kamera', 11.7, -4.6, -.8, { y: 2.9 }], ['kamera', 18.7, -10.6, -.8, { y: 2.9 }],
+    ],
+  },
+
   // ------------------------------------------------------------------ Lichter
   // when: 'on' (nur mit Strom) | 'off' (nur ohne) | 'always'. intensity in Candela (three.js), y = Höhe.
   // shape tube: Leuchtstoffröhre [Länge, Richtung], sonst Punkt. bake: Faktor im Lightmap-Bake.

@@ -104,10 +104,11 @@ export async function createLevel(G, mapId = 'akw', opts = {}) {
   let lean = 1; const mem = v => { try { if (v === undefined) return +localStorage.getItem('zs2.ladeversuch') || 0; if (v) localStorage.setItem('zs2.ladeversuch', v); else localStorage.removeItem('zs2.ladeversuch'); } catch { /* gesperrt */ } return 0; };
   if (!hasH) { const n = mem(); if (n >= 2) lean = 2; mem(n + 1); setTimeout(() => { if (lean === 1) mem(0); }, 20000); }
   const texSize = opts.texSize || (QT.level || 1024) / lean, lmSize = opts.lmSize || (QT.lightmap || 2048) / lean;
-  let baked = null, tex = null;
+  let baked = null, tex = null, scans = null;
   await Promise.all([
     (async () => { if (opts.fallback) return; try { baked = await loadBaked(M, lmSize); } catch (e) { console.warn('[level] keine gebackene Karte, nutze Boxen:', e.message || e); } })(),
     (async () => { if (opts.noTex) return; try { tex = await loadLayers(A, texSize, { height: hasH, aniso: QT.aniso || 8, detail: QT.detail || hasH }); } catch (e) { console.warn('[level] Texturen fehlen:', e.message || e.type || e); } })(),
+    (async () => { if (!Q.scans || !hasH || !M.scans || !map.scans || opts.noTex) return; try { const { readMeshes } = await import('./charload.js'); scans = await readMeshes(M.scans, { uProbe: U.uProbe, uProbeBox: U.uProbeR, uProbeK: { value: 1 }, uFill: { value: new THREE.Color(.006, .008, .011) } }, QT.aniso); } catch (e) { console.warn('[level] Requisiten fehlen:', e.message || e); } })(),
   ]);
   freeCanvas();
   const L = A.layers, LI = n => Math.max(0, L.indexOf(n));
@@ -129,6 +130,7 @@ export async function createLevel(G, mapId = 'akw', opts = {}) {
   const add = (g, m, { cast = true, recv = true, scale = 1, parent = root, name = '' } = {}) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = recv; o.scale.setScalar(scale); o.name = name; parent.add(o); return o; };
 
   // ------------------------------------------------------------ feste Geometrie
+  if (baked && scans) placeScans(map, scans, baked, add);
   if (baked) {
     let mDecal = null;
     for (const c of baked.meta.chunks) {
@@ -285,10 +287,35 @@ export async function createLevel(G, mapId = 'akw', opts = {}) {
   level.materials = mats; level.stationObj = id => ST[id]?.md.group || null;
   level.setLite = v => { U.uLite.value = v; };            // Spiegelbild: ohne Parallaxe und Nahstruktur
   level.setQuality = q => { const t = q.tex || {}; for (const m of mats) m.userData.setDetail?.(!!(tex && tex.det && t.detail), hasH && !!t.parallax); };
-  level.dispose = () => { for (const f of fires) f.stop && f.stop(); root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); mats.forEach(m => m.dispose()); mWater.dispose(); probeTex.dispose(); if (tex) { tex.alb.dispose(); tex.nrm.dispose(); if (tex.det) tex.det.dispose(); } if (baked) baked.lm.dispose(); root.removeFromParent(); };
+  level.dispose = () => { for (const f of fires) f.stop && f.stop(); root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); mats.forEach(m => m.dispose()); mWater.dispose(); probeTex.dispose(); if (scans) scans.dispose(); if (tex) { tex.alb.dispose(); tex.nrm.dispose(); if (tex.det) tex.det.dispose(); } if (baked) baked.lm.dispose(); root.removeFromParent(); };
   createNav(level, level.col);
   if (G.scene) G.scene.add(root); if (G.weaponMesh) level.attachWeapons(id => G.weaponMesh(id, 0));
   if (baked) baked.buf = null; level.update(0); return level;
+}
+
+// ---------------------------------------------------------------- Fotorealistische Requisiten: gebackene Fassung ausschneiden, Modelle je 16-m-Feld zu einem Mesh zusammenfassen
+function placeScans(map, scans, baked, add) {
+  const cells = new Map(), cuts = [], tint = new THREE.Color();
+  const put = (n, x, z, r, o = {}) => {
+    const g = scans.geo[n]; if (!g) { console.warn('[level] Requisite unbekannt:', n); return; } const s = o.s || 1, k = Math.floor(x / 16) + '_' + Math.floor(z / 16), y = o.lie ? (o.y || 0) + g.half * s : o.y || 0;
+    _e.set(o.lie ? Math.PI / 2 : 0, r, 0, 'YXZ'); _m.compose(_p.set(x, y, z), _q.setFromEuler(_e), _s.set(s * (o.sx || 1), s, s)); if (o.lie) _m.multiply(new THREE.Matrix4().makeTranslation(0, -g.mid, 0));
+    if (!cells.has(k)) cells.set(k, { p: [], n: [], u: [], c: [], i: [] }); const C = cells.get(k), b = C.p.length / 3, N = new THREE.Matrix3().getNormalMatrix(_m), c = tint.setScalar(o.c || .52 + .16 * Math.abs(Math.sin(x * 7.3 + z * 3.1)));
+    for (let i = 0; i < g.pos.count; i++) { _p.fromBufferAttribute(g.pos, i).applyMatrix4(_m); C.p.push(_p.x, _p.y, _p.z); _p.fromBufferAttribute(g.nrm, i).applyMatrix3(N).normalize(); C.n.push(_p.x, _p.y, _p.z); C.u.push(g.uv.getX(i), g.uv.getY(i)); const q = _m.elements[13] < .1 ? .62 + .38 * Math.min(1, C.p[C.p.length - 2] * 3) : 1; C.c.push(c.r * q, c.g * q, c.b * q); }
+    for (let i = 0; i < g.idx.count; i++) C.i.push(b + g.idx.getX(i));
+  };
+  for (const p of map.props) {
+    const w = map.scans.swap[p.v && map.scans.swap[p.k + ':' + p.v] ? p.k + ':' + p.v : p.k]; if (!w) continue; const r = p.r || 0, c = Math.cos(r), s = Math.sin(r); if (w.cut) cuts.push({ x: p.x, z: p.z, c, s, b: w.cut });
+    for (const [n, x, z, a, o] of w.put[Math.floor(Math.abs(Math.sin(p.x * 12.7 + p.z * 5.3)) * 97) % w.put.length]) put(n, p.x + x * c + z * s, p.z - x * s + z * c, r + a, o);
+  }
+  for (const [n, x, z, a, o] of map.scans.add) put(n, x, z, a, o);
+  for (const C of cells.values()) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(C.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(C.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(C.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C.c, 3)); g.setIndex(C.i); add(g, scans.mat, { name: 'scans' }); }
+  // Dreiecke der alten Fassung zusammenklappen
+  for (const c of baked.meta.chunks) {
+    if (c.mat === 'decal') continue; const b = c.bbox, near = cuts.filter(k => k.x > b[0] - 2 && k.x < b[3] + 2 && k.z > b[2] - 2 && k.z < b[5] + 2); if (!near.length) continue;
+    const P = new Int16Array(baked.buf, c.vo, c.vc * 4), I = c.i32 ? new Uint32Array(baked.buf, c.io, c.ic) : new Uint16Array(baked.buf, c.io, c.ic), hit = new Int16Array(c.vc);
+    for (let i = 0; i < c.vc; i++) { const x = P[i * 4] / POS_S, y = P[i * 4 + 1] / POS_S, z = P[i * 4 + 2] / POS_S; for (let k = 0; k < near.length; k++) { const q = near[k], B = q.b, dx = x - q.x, dz = z - q.z, lx = dx * q.c - dz * q.s, lz = dx * q.s + dz * q.c; if (lx > B[0] && lx < B[3] && y > B[1] - .02 && y < B[4] && lz > B[2] && lz < B[5]) { hit[i] = k + 1; break; } } }
+    for (let i = 0; i < c.ic; i += 3) { const h = hit[I[i]]; if (!h || hit[I[i + 1]] !== h || hit[I[i + 2]] !== h) continue; if (Math.max(P[I[i] * 4 + 1], P[I[i + 1] * 4 + 1], P[I[i + 2] * 4 + 1]) / POS_S < .012) continue; I[i + 1] = I[i + 2] = I[i]; }
+  }
 }
 
 // ---------------------------------------------------------------- Fallback aus Daten: ein Mesh je 20-m-Kachel

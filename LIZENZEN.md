@@ -8,13 +8,14 @@ Alle fremden Dateien im Spiel dürfen weitergegeben werden. Die Quellen mit Pfli
 | Schriften in `src/ui/fonts.js` | Gidole, Barlow Condensed | SIL Open Font License 1.1, siehe `css/SCHRIFTEN-LIZENZ.txt` |
 | Bewegungen in `assets/anims/` | CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, gefördert von der NSF (EIA-0196217), bearbeitet | frei nutzbar, ohne Einschränkung |
 | Texturen in `assets/tex/` | Poly Haven, ambientCG (Liste unten), der Rest selbst erzeugt | CC0 1.0 |
-| Spielfiguren `assets/chars/p_*` | Microsoft Rocketbox Avatar Library, github.com/microsoft/Microsoft-Rocketbox, Copyright (c) 2020 Microsoft, bearbeitet | MIT, Text unten |
+| Spielfiguren und Zombies `assets/chars/p_*`, `z_*` (Gasmaske darin: Sint 3D, CC BY 4.0) | Microsoft Rocketbox Avatar Library, github.com/microsoft/Microsoft-Rocketbox, Copyright (c) 2020 Microsoft, bearbeitet | MIT, Text unten |
 | 17 Waffen und Wurfgeschosse in `assets/weapons/hd/`, Kampfhelm, Gasmaske | Sint 3D von Sint.fyi, github.com/inhabitants/sint-3d, bearbeitet (Namen der Vorlagen in `data/assets/weapons_hd.js`) | CC BY 4.0 |
 | Tesla- und Tscherenkow-Waffe in `assets/weapons/hd/` | AAA Weapon Pack von Jaineil Rana (Jaking Company), github.com/jaineil32624/AAA-Weapon-Pack, bearbeitet | CC BY 4.0 |
 | Pistole P8 und Machete in `assets/weapons/hd/` | Poly Haven | CC0 1.0 |
 | Hautstruktur in `assets/chars/fein.webp` | "Infinite, 3D Head Scan" von Lee Perry-Smith, bearbeitet | CC BY 3.0 |
+| Requisiten `assets/maps/scans.glb` | Poly Haven: Barrel_01, Barrel_02, barrel_03, wooden_military_crate, wooden_crate_02, concrete_road_barrier_02, tool_cart, worn_metal_rack, utility_box_02, portable_generator, korean_fire_extinguisher_01, power_box_01, ammo_box, medical_box, metal_toolbox, cement_bag, metal_jerrycan, trashbag, metal_trash_can, old_tyre, WetFloorSign_01, wheelchair_01, industrial_microscope, classic_laptop, hand_truck, propane_tank, cardboard_box_01, industrial_pastic_container, plastic_monobloc_chair_01, security_camera_01, plastic_crate_02, vintage_radio_transceiver | CC0 1.0 |
 | Menüraum | Poly Haven, Peppermint Powerplant | CC0 1.0 |
-| Gegner, Symbol, einzelne Texturen | mit Leonardo.Ai erzeugt und bearbeitet | eigene Erzeugnisse |
+| Mutanten, Bosse, Symbol, einzelne Texturen | mit Leonardo.Ai erzeugt und bearbeitet | eigene Erzeugnisse |
 | Töne in `assets/sfx/` | Liste unten | CC0 1.0, CC BY 3.0, CC BY 4.0 |
 
 Lizenztexte: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/deed.de), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.de)

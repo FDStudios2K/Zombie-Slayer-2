@@ -43,3 +43,11 @@ export async function loadStaticGlb(url, sh) {
   for (const m of js.meshes) for (const p of m.primitives) { const b = new THREE.BufferGeometry(), a = p.attributes; b.setAttribute('position', attr(f, a.POSITION)); b.setAttribute('normal', attr(f, a.NORMAL, true)); if (a.TEXCOORD_0 !== undefined) b.setAttribute('uv', attr(f, a.TEXCOORD_0)); b.setIndex(attr(f, p.indices)); const o = new THREE.Mesh(b, mats[p.material || 0]); o.castShadow = o.receiveShadow = true; g.add(o); }
   g.userData = js.extras || {}; return g;
 }
+
+// Modellsammlung mit gemeinsamem Atlas (assets/maps/scans.glb): Rohgeometrie je Name + ein Material
+export async function readMeshes(url, sh, aniso = 8) {
+  const f = await read(url), { js } = f, m = js.materials[0], p = m.pbrMetallicRoughness, [map, normal, orm] = await Promise.all([texture(f, p.baseColorTexture.index, true), texture(f, m.normalTexture.index, false), texture(f, p.metallicRoughnessTexture.index, false)]), geo = {};
+  for (const t of [map, normal, orm]) t.anisotropy = aniso; const mat = makeGearMaterial(sh, { map, normal, orm }); mat.vertexColors = true;
+  for (const q of js.meshes) { const r = q.primitives[0], a = r.attributes, b = js.extras[q.name]; geo[q.name] = { pos: attr(f, a.POSITION), nrm: attr(f, a.NORMAL), uv: attr(f, a.TEXCOORD_0), idx: attr(f, r.indices), mid: (b[1] + b[4]) / 2, half: (b[5] - b[2]) / 2 }; }
+  return { geo, mat, dispose() { for (const t of [map, normal, orm]) t.dispose(); mat.dispose(); } };
+}

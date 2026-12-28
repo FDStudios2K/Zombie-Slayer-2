@@ -76,11 +76,12 @@ export function createPost(ctx) {
       #endif
       c=mix(c,texture2D(uBloom,u).rgb,uG.x); c*=uG.y;
       c*=mix(1.,1.-smoothstep(.10,.62,r2*1.5),.72);                                   // Vignette
-      float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,.80*(1.-uT4.y));          // entsättigt
+      float l=dot(c,vec3(.2126,.7152,.0722)); if(uG.w>.001){ float lb=dot(texture2D(uBloom,u).rgb,vec3(.2126,.7152,.0722)); c*=mix(1.,clamp(pow((l+.015)/(lb+.015),.24),.74,1.32)*mix(1.12,.62,smoothstep(.10,.75,lb)),uG.w); l=dot(c,vec3(.2126,.7152,.0722)); }   // Tiefenzeichnung: Abstand zur Umgebungshelligkeit verstärken
+      c=mix(vec3(l),c,(.80+.17*uG.w)*(1.-uT4.y));          // entsättigt
       c*=mix(vec3(.84,.98,1.14),vec3(1.03,1.,.95),smoothstep(.0,.45,l));              // kühle Schatten, neutrale Lichter
       c=aces(c*1.7); c=c*c*(3.-2.*c)*.22+c*.78;
       float dmg=max(uS.x,uS.y); if(dmg>.004){ float e=max(abs(q.x)*2.,abs(q.y)*2.); float pulse=1.+uS.y*.10*sin(uTime*6.); float m=texture2D(uScr,vUv).r; float th=1.-dmg*.80*pulse; float a=smoothstep(th,th+.16,m+e*.22)*smoothstep(.42,.95,e+m*.3); float ln2=dot(c,vec3(.33)); c=mix(c,vec3(.085,.003,.003)*(1.15-m*.95)*(.6+ln2*1.5)+c*vec3(.30,.03,.03)*(1.-m*.6),a*(.80+.15*m)); c=mix(c,c*vec3(1.,.42,.38),dmg*.65*smoothstep(.2,1.1,e)); c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,1.-uS.y*.35); }
-      vec2 gp=vUv*uOut/256.; vec2 jt=fract(vec2(floor(uTime*24.)*.7548,floor(uTime*24.)*.5698)); float g=texture2D(uNoise,gp+jt).b-.5; float gl=dot(c,vec3(.33)); c=pow(max(c,vec3(0.)),vec3(1./2.2)); c+=g*uG.z*(.055*(1.-gl)+.018);
+      vec2 gp=vUv*uOut/256.; vec2 jt=fract(vec2(floor(uTime*24.)*.7548,floor(uTime*24.)*.5698)); float g=texture2D(uNoise,gp+jt).b-.5; float gl=dot(c,vec3(.33)); c=pow(max(c,vec3(0.)),vec3(1./2.2)); if(uG.w>.001){ vec3 k=.27*pow(c/.27,vec3(1.17)); c=mix(c,mix(k,1.-(1.-c)*.96,smoothstep(.45,1.,c)),uG.w); } c+=g*uG.z*(.055*(1.-gl)+.018);
       if(uS.w>.001){ float s=texture2D(uNoise,gp*.73+jt.yx).b; float sp=step(1.-.0022*uS.w-.010*uS.w*uS.w,s); float s2=texture2D(uNoise,gp*.31+jt).b; c+=sp*vec3(.75,.85,.8)+step(1.-.003*uS.w,s2)*.4+g*.16*uS.w; c=mix(c,c*vec3(.92,1.04,.96),uS.w*.6); }
       gl_FragColor=vec4(clamp(c,0.,1.),dot(c,vec3(.299,.587,.114))); }`,
     { ...combU, uBloom: { value: null }, uB0: { value: null }, uNoise: U.uNoise, uScr: { value: ctx.tex.screen }, uG: { value: new THREE.Vector4(.06, 1, 1, 0) }, uS: { value: new THREE.Vector4() }, uT4: { value: new THREE.Vector4() }, uMenu: { value: new THREE.Vector4() }, uTime: U.uTime, uAspect: { value: 1 }, uOut: { value: new THREE.Vector2(1, 1) } });
@@ -144,7 +145,7 @@ export function createPost(ctx) {
       preM.uniforms.uPx.value.set(1 / w, 1 / h); draw(preM, T.dn[0]);
       for (let i = 1; i < T.dn.length; i++) { const a = T.dn[i - 1]; dnM.uniforms.uT.value = a.texture; dnM.uniforms.uPx.value.set(1 / a.width, 1 / a.height); draw(dnM, T.dn[i]); }
       let last = T.dn[T.dn.length - 1]; for (let i = T.up.length - 1; i >= 0; i--) { upM.uniforms.uT.value = last.texture; upM.uniforms.uB.value = T.dn[i].texture; upM.uniforms.uPx.value.set(1 / last.width, 1 / last.height); draw(upM, T.up[i]); last = T.up[i]; }
-      const c = cmpM.uniforms; c.uBloom.value = last.texture; c.uB0.value = T.dn[0].texture; c.uG.value.set(.085 * q.bloom.strength, s.exposure, q.grain, 0); c.uS.value.set(s.damage, s.low, s.chroma * q.chroma, s.rad); c.uT4.value.set(q.tiltShift, s.desat, 0, 0); c.uOut.value.set(w, h);
+      const c = cmpM.uniforms; c.uBloom.value = last.texture; c.uB0.value = T.dn[0].texture; c.uG.value.set(.085 * q.bloom.strength, s.exposure, q.grain, q.film || 0); c.uS.value.set(s.damage, s.low, s.chroma * q.chroma, s.rad); c.uT4.value.set(q.tiltShift, s.desat, 0, 0); c.uOut.value.set(w, h);
       draw(cmpM, T.ldr); aaM.uniforms.uT.value = T.ldr.texture; aaM.uniforms.uPx.value.set(1 / w, 1 / h); aaM.uniforms.uSh.value = q.sharpen;
       if (T.aa) { draw(aaM, T.aa); upsM.uniforms.uT.value = T.aa.texture; upsM.uniforms.uS.value.set(w, h); draw(upsM, out || null); } else draw(aaM, out || null);
     },

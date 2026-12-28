@@ -33,7 +33,7 @@ Alle Werte stehen als Daten in `data/quality.js` und lassen sich dort ändern.
 | Dezenter Tilt-Shift | – | – | ja |
 | Figuren-Detailstufen, Normalmaps² | nah 7 m, ohne Normalmap | nah 9 m | nah 14 m |
 
-### Ultra (nur PC, Version 1.4)
+### Ultra (nur PC, Version 1.5)
 Wie „Hoch“, dazu:
 
 | Effekt | Hoch | Ultra |
@@ -76,3 +76,12 @@ Rechenzeit = Spiellogik, KI und Animation je Bild auf dem Testrechner. Bei 60 fp
 | Hoch | 30 / 60 / 100 | 1,3 / 0,8 / 1,2 ms | 6,7 / 1,9 / 4,9 ms | 208 / 210 / 277 | 1,3 / 2,1 / 3,3 Mio. |
 
 Die Grafikkarten-Seite lässt sich hier nicht messen. Echte Bildraten zeigt der Benchmark in der Sandbox (30, 60 und 100 Zombies, je 6 Sekunden) auf dem jeweiligen Gerät.
+
+### Neu in 1.5
+| Effekt | Niedrig, Mittel | Hoch, Ultra am PC |
+|---|---|---|
+| Fotorealistische Requisiten (Fässer, Kisten, Regale, Laborgeräte) | einfache Fassung | ja |
+| Tiefenzeichnung, mehr Kontrast und Farbe in der Endbearbeitung | nein | ja |
+| Texturen der Gegner | 1024 | 2048, Bosse 4096 |
+| Gegner nah detailliert bis | 7 m / 15 m | 14 m / 20 m |
+| Figuren brennen dicht an Lampen nicht mehr aus | ja | ja |
