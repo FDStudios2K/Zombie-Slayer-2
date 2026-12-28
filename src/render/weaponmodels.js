@@ -4,7 +4,7 @@ import * as THREE from '../../vendor/three.module.js';
 import { WEAPON_ASSETS as A, ICONS, ICON_SHEETS } from '../../data/assets/weapons.js';
 import { WEAPONS, ELEMENTS, PAP } from '../../data/weapons.js';
 import { WEAPONS_HD as HD } from '../../data/assets/weapons_hd.js';
-import { hdWanted, hdMesh, hdLoad } from './weaponhd.js';
+import { hdWanted, hdMesh, hdLoad, cutStock } from './weaponhd.js';
 
 const LAYERS = 9, geo = new Map(), mats = new Map(), time = { value: 0 }; let tex = null, ready = false, loading = null, raf = 0;
 
@@ -84,7 +84,7 @@ function material(pap, col) {
 export function loadWeaponModels(G) {
   if (!loading) loading = (async () => {
     const q = G ? (G.quality && G.quality.id) || (G.settings && G.settings.quality) : null, size = q === 'low' ? 256 : 512, [g, t] = await Promise.all([readGlb(A.glb), loadTextures(size)]); tex = t;
-    g.js.nodes.forEach((n, i) => { const full = readGeometry(g, i), base = new THREE.BufferGeometry(); for (const k in full.attributes) base.setAttribute(k, full.attributes[k]); base.setIndex(full.index); base.setDrawRange(0, A.models[n.name].n); base.boundingSphere = full.boundingSphere; base.boundingBox = full.boundingBox; geo.set(n.name, { full, base }); });
+    g.js.nodes.forEach((n, i) => { const full = cutStock(n.name, readGeometry(g, i)), base = new THREE.BufferGeometry(); for (const k in full.attributes) base.setAttribute(k, full.attributes[k]); base.setIndex(full.index); base.setDrawRange(0, A.models[n.name].n); base.boundingSphere = full.boundingSphere; base.boundingBox = full.boundingBox; geo.set(n.name, { full, base }); });
     ready = true; const t0 = performance.now(), tick = () => { time.value = ((performance.now() - t0) / 1000) % 600; raf = requestAnimationFrame(tick); }; if (!raf) tick();
   })();
   if (G) { G.weaponMesh = weaponMesh; G.weaponIcon = iconUrl; if (hdWanted()) loading.then(() => hdLoad(Object.keys(HD))); }

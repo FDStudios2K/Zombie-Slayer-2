@@ -6,9 +6,15 @@ import { WEAPONS_HD as HD } from '../../data/assets/weapons_hd.js';
 const DIR = './assets/weapons/hd/', S = 1024, geos = new Map(), files = new Map(), texs = new Map(), mats = new Map(), blank = new THREE.BufferGeometry();
 export const hdWanted = () => matchMedia('(pointer: fine)').matches && !/[?&]hd=0/.test(location.search);
 const file = id => { if (!files.has(id)) files.set(id, read(DIR + id + '.glb')); return files.get(id); };
+// Schulterstuetze abgenommen (alles hinter z in m): die Skorpion wird wie eine Pistole mit gestreckten Armen gehalten
+const CUT = { skorpion: -.0885 };
+export function cutStock(id, g) {
+  const z = CUT[id]; if (z === undefined) return g; const p = g.attributes.position, i = g.index; for (let k = 0; k < i.count; k += 3) if (Math.min(p.getZ(i.getX(k)), p.getZ(i.getX(k + 1)), p.getZ(i.getX(k + 2))) < z) { i.setX(k + 1, i.getX(k)); i.setX(k + 2, i.getX(k)); }
+  return g;
+}
 async function geometry(id, big) { // Netz 0: voll, Netz 1: vereinfacht fuer die Spielansicht
   const k = id + (big ? '+' : ''); if (geos.has(k)) return geos.get(k); const f = await file(id), p = (big ? f.js.meshes[0] : f.js.meshes.at(-1)).primitives[0], a = p.attributes, g = new THREE.BufferGeometry();
-  g.setAttribute('position', attr(f, a.POSITION)); g.setAttribute('normal', attr(f, a.NORMAL, true)); g.setAttribute('uv', attr(f, a.TEXCOORD_0)); g.setIndex(attr(f, p.indices)); g.computeBoundingSphere(); g.computeBoundingBox(); if (!geos.has(k)) geos.set(k, g); return geos.get(k);
+  g.setAttribute('position', attr(f, a.POSITION)); g.setAttribute('normal', attr(f, a.NORMAL, true)); g.setAttribute('uv', attr(f, a.TEXCOORD_0)); g.setIndex(attr(f, p.indices)); cutStock(id, g); g.computeBoundingSphere(); g.computeBoundingBox(); if (!geos.has(k)) geos.set(k, g); return geos.get(k);
 }
 function textures(id, big) {
   const k = id + (big ? '+' : ''); if (texs.has(k)) { const t = texs.get(k); if (big) { texs.delete(k); texs.set(k, t); } return t; }

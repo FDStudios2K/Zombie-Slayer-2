@@ -144,7 +144,7 @@ export function createSession(G, opts = {}) {
     camS.follow(p.pos, p.aimDir, realDt);
     if (G.gfx) {
       S.laser(); if (G.gfx.setLosOrigin) G.gfx.setLosOrigin(p.pos.x, p.pos.z);
-      const fl = G.gfx.flashlight; if (fl && fl.setPose) { fl.on = p.light && !p.dead; const a = p.actor, k = a && a.hold_ && a.hold_.grip === 'pistol' ? a.readyW || 0 : 0; let f = 0.25; if (k > 0.01) { const h = S.col.raycast(p.pos.x, p.pos.z, p.aimDir.x, p.aimDir.z, 1); f += (Math.max(0.25, Math.min(0.78, h ? h.t - 0.1 : 1)) - 0.25) * k; }   // Pistole im Anschlag: Licht sitzt an der Muendung
+      const fl = G.gfx.flashlight; if (fl && fl.setPose) { fl.on = p.light && !p.dead; const a = p.actor, k = a && a.hold_ && a.hold_.grip === 'pistol' ? a.readyW || 0 : 0; let f = 0.25; if (k > 0.01) { const h = S.col.raycast(p.pos.x, p.pos.z, p.aimDir.x, p.aimDir.z, 1.3); f += (Math.max(0.25, Math.min(Math.hypot(a.muzzleP.x - p.pos.x, a.muzzleP.z - p.pos.z) + 0.04, h ? h.t - 0.1 : 1.2)) - 0.25) * k; }   // Pistole im Anschlag: Licht sitzt an der Muendung
         v.set(p.pos.x + p.aimDir.x * f, 1.45, p.pos.z + p.aimDir.z * f); fl.setPose(v, p.aimDir); }
     }
     if (G.camera) levS.setCutaway(p.pos, G.camera.position);
