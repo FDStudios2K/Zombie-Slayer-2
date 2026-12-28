@@ -85,3 +85,10 @@ Die Grafikkarten-Seite lässt sich hier nicht messen. Echte Bildraten zeigt der 
 | Texturen der Gegner | 1024 | 2048, Bosse 4096 |
 | Gegner nah detailliert bis | 7 m / 15 m | 14 m / 20 m |
 | Figuren brennen dicht an Lampen nicht mehr aus | ja | ja |
+
+### Neu in 1.6
+| Effekt | Niedrig, Mittel | Hoch, Ultra am PC |
+|---|---|---|
+| Bewegliche Finger, Waffe an der Schulter, eigener Griff je Waffe | ja | ja |
+| Neue Köpfe von Viktor und Lena | ja | ja |
+| Haare und Bart aus einzelnen Strähnen | nur im Menü | nur im Menü |
