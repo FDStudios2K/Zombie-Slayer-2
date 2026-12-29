@@ -6,7 +6,7 @@ export const WEAPONS_HD = {"p8": {"muzzle": [0.0, 0.0428, 0.1575], "gripL": [0.0
   "pumpe870": {"muzzle": [0.0, 0.0549, 0.7148], "gripL": [0.0, 0.005, 0.4345], "len": 0.7148, "back": 0.2652, "src": "pump-shotgun by Sint.fyi (sint-3d), CC BY 4.0"},
   "doppellauf": {"muzzle": [0.0, 0.0575, 0.676], "gripL": [0.0, 0.0192, 0.3018], "len": 0.676, "back": 0.264, "src": "double-barrel-shotgun by Sint.fyi (sint-3d), CC BY 4.0"},
   "saiga": {"muzzle": [0.0, 0.0861, 0.6904], "gripL": [0.0, 0.0489, 0.367], "len": 0.6904, "back": 0.2696, "src": "drum-shotgun by Sint.fyi (sint-3d), CC BY 4.0"},
-  "g36": {"muzzle": [0.0, 0.078, 0.6565], "gripL": [0.0, 0.0597, 0.3808], "len": 0.6565, "back": 0.2435, "src": "tactical-carbine by Sint.fyi (sint-3d), CC BY 4.0"},
+  "g36": {"muzzle": [0.0, 0.0778, 0.6534], "gripL": [0.0, 0.0557, 0.3202], "len": 0.6534, "back": 0.3057, "src": "eigene Arbeit, nach Fotos des Gewehrs gebaut"},
   "ak74": {"muzzle": [0.0, 0.0891, 0.6101], "gripL": [0.0, 0.0657, 0.3377], "len": 0.6101, "back": 0.3099, "src": "classic-assault-rifle by Sint.fyi (sint-3d), CC BY 4.0"},
   "fal": {"muzzle": [0.0, 0.0445, 0.7691], "gripL": [0.0, 0.0159, 0.3551], "len": 0.7691, "back": 0.2709, "src": "battle-rifle by Sint.fyi (sint-3d), CC BY 4.0"},
   "rpk": {"muzzle": [0.0, 0.0811, 0.7076], "gripL": [0.0, 0.0468, 0.3223], "len": 0.7076, "back": 0.3124, "src": "top-fed-machine-gun by Sint.fyi (sint-3d), CC BY 4.0"},

@@ -9,7 +9,8 @@ Alle fremden Dateien im Spiel dürfen weitergegeben werden. Die Quellen mit Pfli
 | Bewegungen in `assets/anims/` | CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, gefördert von der NSF (EIA-0196217), bearbeitet | frei nutzbar, ohne Einschränkung |
 | Texturen in `assets/tex/` | Poly Haven, ambientCG (Liste unten), der Rest selbst erzeugt | CC0 1.0 |
 | Spielfiguren und Zombies `assets/chars/p_*`, `z_*` (Gasmaske darin: Sint 3D, CC BY 4.0) | Microsoft Rocketbox Avatar Library, github.com/microsoft/Microsoft-Rocketbox, Copyright (c) 2020 Microsoft, bearbeitet | MIT, Text unten |
-| 17 Waffen und Wurfgeschosse in `assets/weapons/hd/`, Kampfhelm, Gasmaske | Sint 3D von Sint.fyi, github.com/inhabitants/sint-3d, bearbeitet (Namen der Vorlagen in `data/assets/weapons_hd.js`) | CC BY 4.0 |
+| G36 `assets/weapons/hd/g36.glb` | eigene Arbeit | eigen |
+| 16 Waffen und Wurfgeschosse in `assets/weapons/hd/`, Kampfhelm, Gasmaske | Sint 3D von Sint.fyi, github.com/inhabitants/sint-3d, bearbeitet (Namen der Vorlagen in `data/assets/weapons_hd.js`) | CC BY 4.0 |
 | Tesla- und Tscherenkow-Waffe in `assets/weapons/hd/` | AAA Weapon Pack von Jaineil Rana (Jaking Company), github.com/jaineil32624/AAA-Weapon-Pack, bearbeitet | CC BY 4.0 |
 | Pistole P8 und Machete in `assets/weapons/hd/` | Poly Haven | CC0 1.0 |
 | Hautstruktur in `assets/chars/fein.webp` | "Infinite, 3D Head Scan" von Lee Perry-Smith, bearbeitet | CC BY 3.0 |

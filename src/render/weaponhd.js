@@ -38,9 +38,10 @@ const COL = `#include <map_fragment>
 const EMI = `#include <emissivemap_fragment>
   totalEmissiveRadiance += uPapCol * wv * (uPap > 2.5 ? 3.2 : uPap > 1.5 ? 1.7 : .9) * (.6 + .4 * sin(vOP.z * 18. - uWTime * 3.1));
   if (uPap > .5) totalEmissiveRadiance *= .96 + .04 * sin(uWTime * 21.);`;
+// normalScale y = -1: glTF-Relief ohne Tangenten, die Texturen stehen hier nicht auf dem Kopf (sonst Kanten zwischen UV-Inseln)
 function material(id, pap, col, big, t, time) {
   const key = id + (big ? '+' : '') + '|' + pap + col; if (mats.has(key)) return mats.get(key);
-  const m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.nrm, roughness: 1, metalness: 1, envMapIntensity: 1.5, emissiveMap: t.emi, emissive: t.emi ? 0xffffff : 0, emissiveIntensity: 2.4 }), u = { uOrm: { value: t.orm }, uPap: { value: pap }, uPapCol: { value: new THREE.Color(col) }, uWTime: time }; m.userData.pap = u.uPapCol; m.userData.shared = true; m.userData.hd = true;
+  const m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.nrm, roughness: 1, metalness: 1, envMapIntensity: 1.5, emissiveMap: t.emi, emissive: t.emi ? 0xffffff : 0, emissiveIntensity: 2.4, normalScale: new THREE.Vector2(1, -1) }), u = { uOrm: { value: t.orm }, uPap: { value: pap }, uPapCol: { value: new THREE.Color(col) }, uWTime: time }; m.userData.pap = u.uPapCol; m.userData.shared = true; m.userData.hd = true;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', HEAD).replace('#include <map_fragment>', COL).replace('#include <roughnessmap_fragment>', 'float wr = wOrm.g + (wN(vOP * 420.) * .5 + wN(vOP * 1100.) * .5 - .42) * .34 * smoothstep(.05, .3, wOrm.g); float roughnessFactor = clamp(wr, .2, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = wOrm.b;').replace('#include <emissivemap_fragment>', EMI);
