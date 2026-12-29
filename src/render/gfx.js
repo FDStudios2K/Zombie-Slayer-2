@@ -10,6 +10,7 @@ import { createWeather } from './weather.js';
 import { createCamera } from './camera.js';
 import { createPost } from './post.js';
 import { createFx } from './fx.js';
+import { createWater } from './water.js';
 
 function loadTextures(renderer) {
   const l = new THREE.TextureLoader(), out = {}, jobs = [];
@@ -29,10 +30,10 @@ export function createGfx(G, canvas) {
   const fxScene = new THREE.Scene(); fxScene.matrixWorldAutoUpdate = false; const { tex, ready } = loadTextures(renderer);
   const zoneTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); zoneTex.needsUpdate = true;
   const blackTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blackTex.needsUpdate = true;
-  const U = { uTime: { value: 0 }, uWind: { value: new THREE.Vector3(.3, 0, .2) }, uNoise: { value: tex.noise }, uZone: { value: zoneTex }, uZoneR: { value: new THREE.Vector4(0, 0, 1, 1) }, uDepth: { value: null }, uNF: { value: new THREE.Vector2(1, 90) }, uFxRes: { value: new THREE.Vector4(1, 1, 1, 1) }, uRes: { value: new THREE.Vector4(1, 1, 1, 1) }, uFog: { value: new THREE.Vector4(.55, .012, .055, 0) }, uFlash: { value: 0 } };
+  const U = { uTime: { value: 0 }, uWind: { value: new THREE.Vector3(.3, 0, .2) }, uNoise: { value: tex.noise }, uZone: { value: zoneTex }, uZoneR: { value: new THREE.Vector4(0, 0, 1, 1) }, uDepth: { value: null }, uNF: { value: new THREE.Vector2(1, 90) }, uFxRes: { value: new THREE.Vector4(1, 1, 1, 1) }, uRes: { value: new THREE.Vector4(1, 1, 1, 1) }, uFog: { value: new THREE.Vector4(.55, .012, .055, 0) }, uFlash: { value: 0 }, uClipY: { value: -99 } };
   createLightUniforms(U);
   const ctx = { G, renderer, scene, fxScene, canvas, U, tex, q: QUALITY.mid, isOutside: () => false };
-  const cam = ctx.cam = createCamera(ctx), floor = createFloor(ctx), los = createLos(ctx), lights = ctx.lights = createLights(ctx), weather = ctx.weather = createWeather(ctx), decals = ctx.decals = createDecals(ctx), particles = ctx.particles = createParticles(ctx), post = ctx.post = createPost(ctx), fx = createFx(ctx);
+  const cam = ctx.cam = createCamera(ctx), floor = createFloor(ctx), los = createLos(ctx), lights = ctx.lights = createLights(ctx), weather = ctx.weather = createWeather(ctx), decals = ctx.decals = createDecals(ctx), particles = ctx.particles = createParticles(ctx), post = ctx.post = createPost(ctx), water = ctx.water = createWater(ctx), fx = createFx(ctx);
   G.fx = fx;
   let q = null, mode = 'auto', scale = 1, baseW = 1, baseH = 1, outW = 1, outH = 1, refl = null, level = null, zone = null, playerSet = false, warmed = false;
   const rcam = new THREE.PerspectiveCamera(), stats = { fps: 60, frameMs: 16, drawCalls: 0, tris: 0, scale: 1, cpuMs: 0, width: 0, height: 0, gpu: '' };
@@ -58,7 +59,7 @@ export function createGfx(G, canvas) {
   }
   function apply(nq) {
     if (nq === q) return; q = ctx.q = nq; G.quality = q; scale = 1;
-    lights.build(q); floor.setQuality(q); weather.setQuality(q); decals.setQuality(q); particles.setQuality(q); post.setQuality(q); fx.setQuality(q);
+    lights.build(q); floor.setQuality(q); weather.setQuality(q); decals.setQuality(q); particles.setQuality(q); post.setQuality(q); fx.setQuality(q); water.setQuality(q, touch()); U.uClipY.value = water.active ? -.45 : -99;
     if (refl) { refl.dispose(); refl = null; } U.uRefl.value = null; resize(); if (G.events) G.events.emit('quality', q); if (warmed) warmup(true);
   }
   // Einzige Quelle fuer die Bildgroesse: die wirkliche Groesse der Leinwand. iOS meldet 'resize' beim Drehen mit alten Massen oder gar nicht,
@@ -93,7 +94,7 @@ export function createGfx(G, canvas) {
   // --- Level ---
   const ownFires = [];
   function attachLevel(l) {
-    level = l; lights.attach(l); los.attach(l); floor.clear(); fx.clear(); for (const h of ownFires) h.stop(); ownFires.length = 0; cam.reset(); if (!l) return;
+    level = l; lights.attach(l); los.attach(l); water.attach(l, touch()); U.uClipY.value = water.active ? -.45 : -99; floor.clear(); fx.clear(); for (const h of ownFires) h.stop(); ownFires.length = 0; cam.reset(); if (!l) return;
     if (l.root) l.root.traverse(o => { if (!o.isMesh || !o.material) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; if (ms.some(m => m.userData && m.userData.level)) { ms.forEach(m => { if (m.isMeshStandardMaterial && !m.transparent) floor.patchLevel(m); }); return; } const fl = o.userData.floor || ms.some(m => m && m.userData && m.userData.floor) || /floor|boden/i.test(o.name); if (fl) { ms.forEach(m => { if (m && m.isMeshStandardMaterial) floor.patch(m); }); o.layers.set(1); o.receiveShadow = true; } });
     // Zonenkarte 0,5 m: R außen, G nasser
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; const b = l.bounds; if (b && b.x0 !== undefined) { x0 = b.x0; z0 = b.z0; x1 = b.x1; z1 = b.z1; } else if (b && b.min) { x0 = b.min.x; z0 = b.min.z ?? b.min.y; x1 = b.max.x; z1 = b.max.z ?? b.max.y; } else for (const s of l.segments || []) { x0 = Math.min(x0, s[0], s[2]); x1 = Math.max(x1, s[0], s[2]); z0 = Math.min(z0, s[1], s[3]); z1 = Math.max(z1, s[1], s[3]); }
@@ -117,6 +118,7 @@ export function createGfx(G, canvas) {
     fx.update(dt); lights.update(dt, raw); weather.update(dt, cam.focus); los.update(Math.min(raw, .05)); if (G.crowd) decals.contacts(G.crowd.actors, null); decals.update(); particles.update();
     if (gfx.skipDraw) return; renderer.shadowMap.needsUpdate = true; if (refl && !post.state.menu) reflection();
     const T = post.T; renderer.setRenderTarget(T.scene); renderer.clear(); renderer.render(scene, camera);
+    post.sceneTex = post.state.menu && !water.warm ? null : water.render(camera, T, dt);
     post.pre(camera, lights.flash); renderer.setRenderTarget(T.fx); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(fxScene, camera); renderer.setClearColor(0, 1);
     post.finish(raw, camera, null); stats.drawCalls = renderer.info.render.calls; stats.tris = renderer.info.render.triangles; stats.cpuMs += (performance.now() - t0 - stats.cpuMs) * .1;
   }
@@ -133,14 +135,14 @@ export function createGfx(G, canvas) {
   const flashlight = lights.flashlight;
   const gfx = {
     skipDraw: false,                                   // Tests: nur Simulation, kein Zeichnen
-    renderer, cam, flashlight, stats, ready, fx, post: post.state, lights, weather, decals, particles, U, floor,
+    renderer, cam, flashlight, stats, ready, fx, post: post.state, lights, weather, decals, particles, U, floor, water,
     render, resize, syncSize, setQuality, attachLevel, warmup, benchmark, detect, get quality() { return q; }, get mode() { return mode; },
     setLosOrigin(x, z) { losP.set(x, 0, z); playerSet = true; los.setOrigin(x, z); }, setLosEnabled(v) { los.setEnabled(v); if (!v) playerSet = false; },
     /** Figur, die der Boden-/Kontaktschatten-Pass nicht kennt: gfx.patchFloor(material) macht jedes Standardmaterial nass/spiegelnd */
     patchFloor(m) { return floor.patch(m); }, setWetness(inside, outside) { U.uWet.value.x = inside; U.uWet.value.y = outside; }, setFog(v) { U.uFog.value.x = .55 * v; U.uFog.value.y = .010 * (.4 + .6 * v); },
     /** Umgebungshelligkeit 0..2 (Einstellungen: Helligkeit) */ setBrightness(v) { post.state.exposure = v; }, setPower(v) { lights.setPower(v); },
     setMenu(v) { post.state.menu = v ? 1 : 0; los.setEnabled(!v && playerSet); },
-    dispose() { post.dispose(); renderer.dispose(); },
+    dispose() { post.dispose(); water.dispose(); renderer.dispose(); },
   };
   const mm = cam.menuMode; cam.menuMode = o => { mm(o); post.state.menu = o ? 1 : 0; if (o) { los.setEnabled(false); playerSet = false; } };
   G.gfx = gfx; if (G.events) G.events.on('powerOn', () => lights.setPower(1)); for (const n of ['resize', 'orientationchange', 'pageshow', 'focus']) window.addEventListener(n, mark); if (window.visualViewport) visualViewport.addEventListener('resize', mark); if (window.ResizeObserver) new ResizeObserver(mark).observe(canvas);

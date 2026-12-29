@@ -229,8 +229,9 @@ export async function createLevel(G, mapId = 'akw', opts = {}) {
   U.uProbe.value = probeTex; U.uProbeR.value.set(B.x0, B.z0, B.x1 - B.x0, B.z1 - B.z0);
 
   // ------------------------------------------------------------ Wasser
-  const mWater = waterMaterial(U);
-  for (const p of map.pools || []) { const r = p.rect, g = new THREE.PlaneGeometry(r[2] - r[0], r[3] - r[1]); g.rotateX(-Math.PI / 2); g.translate((r[0] + r[2]) / 2, p.water, (r[1] + r[3]) / 2); const o = add(g, mWater, { cast: false, recv: false, name: 'wasser' }); o.renderOrder = 2; U.uWaterY.value = p.water; }
+  const mWater = waterMaterial(U), wasser = [];
+  for (const p of map.pools || []) { const r = p.rect, g = new THREE.PlaneGeometry(r[2] - r[0], r[3] - r[1]); g.rotateX(-Math.PI / 2); g.translate((r[0] + r[2]) / 2, p.water, (r[1] + r[3]) / 2); const o = add(g, mWater, { cast: false, recv: false, name: 'wasser' }); o.renderOrder = 2; U.uWaterY.value = p.water; wasser.push(o); if (wasser.length < 3) U.uPools.value[wasser.length - 1].fromArray(r); }
+  if (wasser.length) level.water = { pools: map.pools.slice(0, 2), U, /** true: water.js zeichnet die Oberfläche */ setFull(v) { for (const o of wasser) o.visible = !v; U.uFull.value = v ? 1 : 0; } };
 
   // ------------------------------------------------------------ Gras (instanziert, Wind im Vertexshader)
   const mGrass = levelMaterial(U, { ...base, wind: true, double: true, nocut: true }); mats.push(mGrass); buildTapes(map, mGrass, add, LI); buildGrass(map, level, mGrass, root, LI, qid === 'low' ? .4 : qid === 'mid' ? .7 : 1);

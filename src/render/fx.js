@@ -161,7 +161,8 @@ export function createFx(ctx) {
   function tracer(from, to, kind = 'normal') { const t = TRACER[kind] || TRACER.normal, d = from.distanceTo ? from.distanceTo(to) : Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z); if (d < .6) return; bw(bHead, from, to, U.uTime.value, Math.max(.035, d / 190), col(t[0]), t[3], t[1], 0, R(), t[2], 1); bHead = BH + (bHead - BH + 1) % (BN - BH); }
   function shell(pos, dir, kind = 'rifle') {
     const a = Math.atan2(dir.x, dir.z) - 1.5708 + rr(-.35, .35), sp = rr(1.3, 2.6), sh = kind === 'shotgun', len = sh ? .085 : kind === 'pistol' || kind === 'smg' ? .034 : kind === 'sniper' ? .085 : .060, w = sh ? .030 : kind === 'pistol' || kind === 'smg' ? .016 : .018;
-    shells.add(pos.x, pos.y, pos.z, Math.sin(a) * sp, rr(1.6, 2.8), Math.cos(a) * sp, w, len, w, sh ? .42 : .78, sh ? .03 : .52, sh ? .02 : .20, 45);
+    const vy = rr(1.6, 2.8), ft = (vy + Math.sqrt(vy * vy + 19.6 * (pos.y + .45))) / 9.8; if (ctx.water) ctx.water.drop(pos.x + Math.sin(a) * sp * ft, pos.z + Math.cos(a) * sp * ft, .06, .03, ft);
+    shells.add(pos.x, pos.y, pos.z, Math.sin(a) * sp, vy, Math.cos(a) * sp, w, len, w, sh ? .42 : .78, sh ? .03 : .52, sh ? .02 : .20, 45);
   }
   function gib(pos, dir, n = 6) {
     bc.set(BLOOD); V.copy(dir || UP); const dx = V.x, dy = V.y, dz = V.z; n = Math.max(1, cnt(n)); for (let i = 0; i < n; i++) { const a = R() * 6.28, sp = rr(.5, 3.2), z = rr(.05, .15), bone = R() < .18; const k = bone ? .5 : 1; gibs.add(pos.x + rr(-.12, .12), Math.max(.2, pos.y + rr(-.25, .25)), pos.z + rr(-.12, .12), dx * rr(1, 4) + Math.cos(a) * sp, Math.abs(dy) * 2 + rr(1.4, 4.6), dz * rr(1, 4) + Math.sin(a) * sp, z * k, z * rr(.6, 1.2) * k, z * (bone ? 2.2 : rr(.8, 1.6)), bone ? .50 : rr(.13, .24), bone ? .42 : rr(.008, .02), bone ? .32 : rr(.006, .015), 22); }
@@ -170,7 +171,7 @@ export function createFx(ctx) {
 
   // --- Explosionen ---
   function explosion(pos, radius = 4, kind = 'frag') {
-    const x = pos.x, y = Math.max(.35, pos.y || 0), z = pos.z, r = radius, acid = kind === 'acid', rad = kind === 'rad'; if (!near(pos, 40)) return; const hue = acid ? 0x9fd84a : rad ? 0x59b4ff : 0xff9a45; col(hue); const cr = acid ? .45 : rad ? .22 : 1, cg = acid ? 1.1 : rad ? .62 : 1, cb = acid ? .15 : rad ? 1.5 : 1;
+    const x = pos.x, y = Math.max(.35, pos.y || 0), z = pos.z, r = radius, acid = kind === 'acid', rad = kind === 'rad'; if (!near(pos, 40)) return; if (ctx.water) ctx.water.blast(x, z, r); const hue = acid ? 0x9fd84a : rad ? 0x59b4ff : 0xff9a45; col(hue); const cr = acid ? .45 : rad ? .22 : 1, cg = acid ? 1.1 : rad ? .62 : 1, cb = acid ? .15 : rad ? 1.5 : 1;
     L.pulse(V2.set(x, y + 1.1, z), hue, (acid ? 60 : 260) * (r / 4), r * 4.5, acid ? .5 : .55, 2.4); L.pulse(V2.set(x + .3, y + .5, z), hue, acid ? 20 : 130, r * 2.5, 1.1, 1.6);
     flare(x, y + .3, z, r * .55, r * 1.1, .11, C, acid ? 1.2 : 9); flare(x, y + .3, z, r * 1.3, r * .7, .4, C, acid ? .2 : .5);
     if (!acid) {

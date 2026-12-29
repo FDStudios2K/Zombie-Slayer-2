@@ -30,12 +30,12 @@ export function createPost(ctx) {
 
   // --- Volumen: Bodennebel, Staub, Lichtkegel, Lampenhöfe in einem Strahlmarsch durch die Schicht 0..4,2 m ---
   const volM = mk('volPass', `varying vec2 vUv; ${WORLD} ${LIGHT_GLSL}
-    uniform sampler2D uNoise,uZone; uniform vec4 uZoneR,uFog,uWet; uniform vec3 uWind; uniform float uTime,uFlash; 
+    uniform sampler2D uNoise,uZone; uniform vec4 uZoneR,uFog,uWet; uniform vec3 uWind; uniform float uTime,uFlash,uClipY;
     #ifdef V_SHADOW
     uniform highp sampler2DShadow uShad; uniform highp mat4 uShadM;
     #endif
     void main(){ float d=texture2D(uDepth,vUv).r; vec3 p1=worldAt(vUv,min(d,.99999)); vec3 ro=uCam, rd=p1-ro; float tm=length(rd); rd/=tm;
-      float t0=rd.y<-.01?max(0.,(4.2-ro.y)/rd.y):0.; float t1=tm; if(ro.y<4.2) t0=0.; t1=min(t1,t0+16.); if(t1<=t0){ gl_FragColor=vec4(0.,0.,0.,1.); return; }
+      float t0=rd.y<-.01?max(0.,(4.2-ro.y)/rd.y):0.; float t1=tm; if(ro.y<4.2) t0=0.; t1=min(t1,t0+16.); if(rd.y<-.01) t1=min(t1,(uClipY-ro.y)/rd.y); if(t1<=t0){ gl_FragColor=vec4(0.,0.,0.,1.); return; }
       float st=(t1-t0)/float(V_N); float j=ign(gl_FragCoord.xy+vec2(3.7,9.1)); vec3 acc=vec3(0.); float tr=1.; float outd=texture2D(uZone,(p1.xz-uZoneR.xy)*uZoneR.zw).r;
       for(int i=0;i<V_N;i++){ vec3 p=ro+rd*(t0+(float(i)+j)*st);
         vec2 wv=uWind.xz*uTime; float n=texture2D(uNoise,p.xz*.045-wv*.035).r*.65+texture2D(uNoise,p.xz*.13-wv*.075+p.y*.09).g*.35; float hh=mix(.55,.75,outd)*(.4+1.1*n);
@@ -45,7 +45,7 @@ export function createPost(ctx) {
         if(dot(f,vec3(1.))>.002){ vec4 s=uShadM*vec4(p,1.); s.xyz/=s.w; f*=texture(uShad,vec3(s.xy,s.z-.002)); }
         #endif
         L+=f*uFog.z; float e=exp(-dn*st); acc+=tr*(1.-e)*L; tr*=e; }
-      gl_FragColor=vec4(acc,tr); }`, { ...W, uLP: U.uLP, uLC: U.uLC, uLD: U.uLD, uLB: U.uLB, uFP: U.uFP, uFD: U.uFD, uFC: U.uFC, uFA: U.uFA, uAmb: U.uAmb, uNoise: U.uNoise, uZone: U.uZone, uZoneR: U.uZoneR, uWind: U.uWind, uWet: U.uWet, uTime: U.uTime, uFlash: U.uFlash, uFog: U.uFog, uShad: { value: null }, uShadM: { value: new THREE.Matrix4() } }, { V_N: 10, LCOUNT: 5 });
+      gl_FragColor=vec4(acc,tr); }`, { ...W, uLP: U.uLP, uLC: U.uLC, uLD: U.uLD, uLB: U.uLB, uFP: U.uFP, uFD: U.uFD, uFC: U.uFC, uFA: U.uFA, uAmb: U.uAmb, uNoise: U.uNoise, uZone: U.uZone, uZoneR: U.uZoneR, uWind: U.uWind, uWet: U.uWet, uTime: U.uTime, uFlash: U.uFlash, uFog: U.uFog, uClipY: U.uClipY, uShad: { value: null }, uShadM: { value: new THREE.Matrix4() } }, { V_N: 10, LCOUNT: 5 });
 
   // --- gemeinsame HDR-Zusammenführung ---
   const COMB = `uniform sampler2D uScene,uVol,uFx; uniform float uVolOn; ${WORLD} ${LOS_GLSL}
@@ -117,7 +117,7 @@ export function createPost(ctx) {
   function free() { if (!T) return; for (const k in T) { const x = T[k]; if (Array.isArray(x)) x.forEach(t => t.dispose()); else if (x) { if (x.depthTexture) x.depthTexture.dispose(); x.dispose(); } } T = null; }
   function draw(m, target) { mesh.material = m; renderer.setRenderTarget(target); renderer.render(sc, cam); }
   return {
-    state, get T() { return T; }, mats: [aoM, blurM, blurV, volM, preM, dnM, upM, cmpM, aaM, upsM], outW: 0, outH: 0,   // outW/outH: Leinwandgröße (gfx.js)
+    state, sceneTex: null, get T() { return T; }, mats: [aoM, blurM, blurV, volM, preM, dnM, upM, cmpM, aaM, upsM], outW: 0, outH: 0,   // outW/outH: Leinwandgröße (gfx.js)
     setQuality(nq) {
       q = nq; aoM.defines.AO_N = q.ao ? q.ao.samples : 4; volM.defines.V_N = q.volume.steps; volM.defines.LCOUNT = q.volume.lights; if (q.volume.shadow) volM.defines.V_SHADOW = 1; else delete volM.defines.V_SHADOW;
       for (const m of [preM, cmpM]) { if (q.ao) m.defines.C_AO = 1; else delete m.defines.C_AO; } if (q.tiltShift > 0) cmpM.defines.C_TILT = 1; else delete cmpM.defines.C_TILT;
@@ -141,7 +141,7 @@ export function createPost(ctx) {
     },
     finish(dt, camera, out) {
       const s = state; s.damage = Math.max(0, s.damage - dt * 1.5); s.chroma = Math.max(0, s.chroma - dt * 2.2);
-      combU.uScene.value = T.scene.texture; combU.uVol.value = T.vol.texture; combU.uFx.value = T.fx.texture; combU.uAO.value = q.ao ? T.ao.texture : null; combU.uAOk.value = 1; combU.uVolOn.value = 1 - s.menu;
+      combU.uScene.value = this.sceneTex || T.scene.texture; combU.uVol.value = T.vol.texture; combU.uFx.value = T.fx.texture; combU.uAO.value = q.ao ? T.ao.texture : null; combU.uAOk.value = 1; combU.uVolOn.value = 1 - s.menu;
       preM.uniforms.uPx.value.set(1 / w, 1 / h); draw(preM, T.dn[0]);
       for (let i = 1; i < T.dn.length; i++) { const a = T.dn[i - 1]; dnM.uniforms.uT.value = a.texture; dnM.uniforms.uPx.value.set(1 / a.width, 1 / a.height); draw(dnM, T.dn[i]); }
       let last = T.dn[T.dn.length - 1]; for (let i = T.up.length - 1; i >= 0; i--) { upM.uniforms.uT.value = last.texture; upM.uniforms.uB.value = T.dn[i].texture; upM.uniforms.uPx.value.set(1 / last.width, 1 / last.height); draw(upM, T.up[i]); last = T.up[i]; }

@@ -1,6 +1,7 @@
 // tex: level = Kantenlänge der Bodentexturen, detail = Feinzeichnung aus der Nähe, parallax = echte Tiefe in Fugen und Rissen (Faktor), aniso = Schärfe bei schrägem Blick
 // scans = fotorealistische Requisiten (nur am PC geladen). film = Tiefenzeichnung, Kontrast und kräftigere Farben in der Endbearbeitung (0..1); crowd.texPc = Figurentexturen am PC (Bosse doppelt)
 // pixelRatio/maxPixels = gerechnete Auflösung, outRatio/outPixels = Leinwand; ist die Leinwand größer, rechnet post.js kantenscharf hoch. desktop = Abweichungen am PC
+// water = Beckenwasser mit Wellensimulation, Lichtbrechung und Lichtnetzen (water.js), sonst einfache Oberfläche
 // Qualitätsstufen als reine Daten. Neue Stufe = neuer Eintrag. GFX, crowd.js (CHAR) und session.js (GAME) lesen von hier.
 export const QUALITY = {
   low: {
@@ -21,7 +22,7 @@ export const QUALITY = {
   },
   mid: {
     id: 'mid', name: 'Mittel', targetFps: 60,
-    pixelRatio: 3.0, maxPixels: 2.0e6, outRatio: 3, outPixels: 3.2e6, minScale: 0.58, dynamicRes: true, desktop: { maxPixels: 2.1e6, outPixels: 3.7e6 }, levelLamps: 5,
+    pixelRatio: 3.0, maxPixels: 2.0e6, outRatio: 3, outPixels: 3.2e6, minScale: 0.58, dynamicRes: true, desktop: { maxPixels: 2.1e6, outPixels: 3.7e6, water: true }, levelLamps: 5,
     tex: { level: 1024, lightmap: 2048, aniso: 8, detail: true, parallax: 0 },
     aa: 'fxaa', msaa: 0,
     shadow: { flash: 1024, radius: 2.2, every: 1, lamps: 0, lampSize: 0 },
@@ -36,7 +37,7 @@ export const QUALITY = {
     crowd: { lod0: 15, lod1: 24, maxAlive: 24, normalMaps: true },
   },
   high: {
-    id: 'high', name: 'Hoch', scans: true, targetFps: 60,
+    id: 'high', name: 'Hoch', scans: true, water: true, targetFps: 60,
     pixelRatio: 2.0, maxPixels: 3.7e6, outRatio: 2, outPixels: 8.3e6, minScale: 0.55, dynamicRes: true, levelLamps: 8,
     tex: { level: 1024, lightmap: 2048, aniso: 16, detail: true, parallax: 1 },
     aa: 'msaa', msaa: 4,
@@ -52,7 +53,7 @@ export const QUALITY = {
     crowd: { lod0: 14, lod1: 28, maxAlive: 36, normalMaps: true, texPc: 2048 },
   },
   ultra: {
-    id: 'ultra', name: 'Ultra', scans: true, targetFps: 60,
+    id: 'ultra', name: 'Ultra', scans: true, water: true, targetFps: 60,
     pixelRatio: 2.0, maxPixels: 8.3e6, outRatio: 2, outPixels: 8.3e6, minScale: 0.55, dynamicRes: true, levelLamps: 8,
     tex: { level: 1024, lightmap: 2048, aniso: 16, detail: true, parallax: 1 },
     aa: 'msaa', msaa: 4,

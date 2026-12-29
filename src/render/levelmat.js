@@ -1,5 +1,6 @@
 // Material der Karte: ein Shader für alles (Texturschichten im Array, Lightmap aus/an, Nässe, Wandausblendung, Unterwasser).
 import * as THREE from '../../vendor/three.module.js';
+import { GLOW } from './water.js';
 export const MAX_LAMPS = 8, MAX_LAYERS = 20;
 
 /** Uniforms, die alle Kartenmaterialien teilen. GFX darf uPlanar/uPlanarOn/uPlanarMat/uRain setzen. */
@@ -13,7 +14,7 @@ export function levelUniforms() {
     uProbe: { value: null }, uProbeR: { value: new THREE.Vector4(0, 0, 1, 1) }, uProbeGain: { value: 1 },
     uCutP: { value: new THREE.Vector4(0, 0, 0, 0) }, uCutC: { value: new THREE.Vector3(0, 20, 0) },
     uLampP: { value: v4(MAX_LAMPS) }, uLampC: { value: v4(MAX_LAMPS) }, uLampB: { value: v4(MAX_LAMPS) },
-    uWaterY: { value: -.45 }, uPoolGlow: { value: 1 }, uRain: { value: 1 }, uWet: { value: 1 },
+    uWaterY: { value: -.45 }, uPoolGlow: { value: 1 }, uFull: { value: 0 }, uPools: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uRain: { value: 1 }, uWet: { value: 1 },
     uPlanar: { value: null }, uPlanarOn: { value: 0 }, uDecal: { value: null },
     uWind: { value: new THREE.Vector4(.8, .3, 1, 0) },
   };
@@ -50,7 +51,8 @@ const FRAG_PARS = /* glsl */`
 precision highp sampler2DArray;
 varying vec2 vUvL; flat varying float vLayer; flat varying float vFlag; varying vec4 vTint; varying vec4 vLitA; varying vec4 vLitB; varying vec3 vWP; varying vec3 vWN;
 uniform float uTime, uPower, uFlick, uLMRange, uProbeGain, uWaterY, uPoolGlow, uRain, uWet, uPlanarOn;
-uniform vec2 uLMGain;
+uniform vec2 uLMGain; uniform float uFull; uniform vec4 uPools[2];
+${GLOW}
 uniform vec4 uLayerCol[${MAX_LAYERS}]; uniform vec4 uLayerPar[${MAX_LAYERS}];
 uniform sampler2D uProbe; uniform vec4 uProbeR;
 uniform vec4 uCutP; uniform vec3 uCutC;
@@ -89,6 +91,9 @@ void lvCut(vec3 w, float wide) {
 // Albedo, Rauheit, Metall, Nässe
 const FRAG_COLOR = /* glsl */`
 #include <color_fragment>
+#ifdef LV_TEX
+if (uLite > .5 && vWP.y < -.03) discard; // Beckeninneres gehört nicht ins Spiegelbild
+#endif
 #ifndef LV_NOCUT
 lvCut(vWP, vFlag == 2. ? 1. : vLitB.a);
 #endif
@@ -160,7 +165,21 @@ if (lvN0.y > .92 && vWP.y < .06 && vWP.y > -.2) {
 float lvDamp = clamp(lvWet * .55 + lvPud, 0., 1.);
 lvAlb *= mix(1., .58, lvDamp); lvRough = mix(mix(lvRough, lvRough * .72, lvWet), .07, lvPud); lvMetal *= 1. - lvPud;
 // Unterwasser: Blaufilter + Kaustik
-if (vWP.y < uWaterY) { float dd = uWaterY - vWP.y; vec2 c = vWP.xz * 1.3 + vWP.y * .6; float k = abs(sin(c.x * 2.1 + uTime * .7 + sin(c.y * 1.7 - uTime * .5) * 1.4)) * abs(sin(c.y * 2.3 - uTime * .6 + sin(c.x * 1.9 + uTime * .4) * 1.3));
+if (uFull > .5) {
+  vec4 R = vWP.x < (uPools[0].z + uPools[1].x) * .5 ? uPools[0] : uPools[1];
+  if (vWP.y < uWaterY) { // Licht der Brennelemente; Tiefe, Färbung und Lichtnetze rechnet water.js
+    vec3 g = vec3(0.); for (int i = 0; i < 5; i++) { vec3 l = glowSrc(i, R) - vWP; float d2 = dot(l, l); g += vec3(.16, .52, 1.) * exp(-sqrt(d2) * vec3(.5, .18, .08)) * (.30 + .70 * max(dot(lvN0, l) / sqrt(d2 + .01), 0.)) / (d2 + .8); }
+    lvLight = lvLight * vec3(.20, .25, .30) + g * uPoolGlow * 1.5;
+    if (abs(vWP.y + 3.59) < .04 && lvN0.y > .5) { // Zellen der Gestelle leuchten von innen
+      vec2 c = (R.xy + R.zw) * .5, l = (vWP.xz - c) / 1.18 + floor((R.zw - R.xy - .7) / 1.18) * .5, id = floor(l), ce = floor((fract(l) * 1.18 - .07) / .1733);
+      float h = fract(sin(dot(id * 6. + ce, vec2(12.9898, 78.233)) + R.x) * 43758.5453), k = smoothstep(.05, .02, dot(lvAlb, vec3(.33))), e = exp(-dot(vWP.xz - c, (vWP.xz - c) * vec2(.16, .055)));
+      lvEmis += vec3(.03, .30, 1.) * k * (.10 + 1.0 * h * h * h) * (.25 + e) * uPoolGlow * .8; }
+    lvEmis *= vec3(.8, 1.1, 1.3) * uPoolGlow; lvRough = max(lvRough, .55);
+  } else if (vWP.y > .12 && vWP.y < 5.) { // tanzendes Licht an Geländer, Kran und Wänden
+    vec2 q = max(max(R.xy - vWP.xz, vWP.xz - R.zw), 0.); float d = length(q); if (d < 4.) { vec2 w = vWP.xz * 1.1 + vWP.y * vec2(.9, 1.3); float t = uTime * .35, a = abs(lvNoise(w + vec2(t, -t * .7)) * 2. - 1.), b = abs(lvNoise(w * 1.7 + vec2(-t * .8, t)) * 2. - 1.); float k = pow(1. - min(a, b), 7.); lvLight += vec3(.012, .085, .23) * uPoolGlow * (.35 + 1.5 * k) * (1. - d / 4.) * (1. - vWP.y / 5.) * (.6 - .4 * lvN0.y); }
+  } else if (vWP.y < -.02) lvAlb *= mix(1., .45, smoothstep(-.24, -.38, vWP.y));
+}
+else if (vWP.y < uWaterY) { float dd = uWaterY - vWP.y; vec2 c = vWP.xz * 1.3 + vWP.y * .6; float k = abs(sin(c.x * 2.1 + uTime * .7 + sin(c.y * 1.7 - uTime * .5) * 1.4)) * abs(sin(c.y * 2.3 - uTime * .6 + sin(c.x * 1.9 + uTime * .4) * 1.3));
   k = pow(max(1. - k, 0.), 5.); lvAlb *= exp(-dd * vec3(.42, .1, .03)); lvLight *= vec3(.55, .9, 1.25) * (1. + k * 1.6); lvLight += vec3(.02, .16, .5) * uPoolGlow * exp(-abs(dd - 4.2) * .45) * .6; }
 diffuseColor.rgb = lvAlb;
 `;
@@ -202,6 +221,7 @@ const FRAG_END = /* glsl */`
   #ifdef LV_PLANAR
   if (uPlanarOn > 0. && lvDamp > .02) { vec2 suv = gl_FragCoord.xy / vec2(textureSize(uPlanar, 0)); }
   #endif
+  if (vWP.y < uWaterY) { reflectedLight.directSpecular *= 0.; if (uFull > .5) { reflectedLight.directDiffuse *= vec3(.18, .24, .30); spec *= 0.; env *= .2; } } // kein Lampenglanz auf dem Stahl unter Wasser
   reflectedLight.indirectSpecular += min(spec, vec3(24.)) * clamp(dot(lvLight, vec3(6.)) + .15, 0., 1.) + env * F * 2.2;
 }
 `;
