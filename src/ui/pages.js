@@ -1,16 +1,14 @@
-// Menüseiten: Einsatz, Werkbank, Händler, Statistik, Einstellungen
-import { VERSION } from '../../data/config.js';
+// Menüseiten: Einsatz, Werkbank, Statistik, Einstellungen
+import { VERSION, DIFFICULTY, CONFIG } from '../../data/config.js';
 import { h, raw, num, euro, clock, clamp, blood, slider, toggle, segmented, armed } from './dom.js';
 import { icon, itemPic } from './icons.js';
-import { itemEl, statTable, subLine } from './stash.js';
-import { defOf, allDefs, effective, itemName, rarityOf, upgradesOf, gearScore, threatOf, SLOT_NAME, SKILLS, KIND, slotsFor } from './catalog.js';
-import { upgradeCost, SKILL_SHOP, skillCost, TRADERS, stockFor } from '../../data/shop.js';
+import { itemEl, statTable, subLine } from './ausruestung.js';
+import { defOf, effective, itemName, rarityOf, upgradesOf, gearScore, threatOf, kitOf, SLOTS, SLOT_NAME, SKILLS } from './catalog.js';
+import { upgradeCost, SKILL_SHOP, skillCost } from '../../data/shop.js';
 import { ROUNDS } from '../../data/rounds.js';
 import { ENEMIES } from '../../data/enemies.js';
 import { BOSSES, BOSS_ORDER, BOSS_RULES } from '../../data/bosses.js';
 import { ACTIONS, keyName, padName } from '../core/settings.js';
-import { makeInst, SLOTS } from '../core/save.js';
-import * as grid from './grid.js';
 
 const pips = (n, max) => h('div.pips', Array.from({ length: max }, (_, i) => h('i' + (i < n ? '.on' : ''))));
 const f2 = v => v.toFixed(2).replace('.', ',');
@@ -27,17 +25,19 @@ export function homePage(U) {
   const { G } = U, D = () => G.save.data; let round = D().nextRound;
   const g = gauge(), rb = h('div'), rt = h('b'), rs = h('span'), gt = h('b'), gp = h('p'), foe = h('div.foe'), kit = h('div.kit'); let busy = false;
   const minus = h('button.btn.sm.sq', { type: 'button', 'aria-label': 'Frühere Startrunde', onclick: () => { round = Math.max(1, round - 1); U.snd('click'); draw(); } }, raw(icon('minus'))), plus = h('button.btn.sm.sq', { type: 'button', 'aria-label': 'Spätere Startrunde', onclick: () => { round = Math.min(D().nextRound, round + 1); U.snd('click'); draw(); } }, raw(icon('plus')));
+  const dif = segmented(Object.entries(DIFFICULTY).map(([k, v]) => [k, v.name]), D().diff, v => { D().diff = v; G.save.commit(); U.snd('click'); draw(); }, 'Schwierigkeit');
+  const ser = h('small.ser', { hidden: true });
   const go = h('button.btn.pri', { type: 'button', data: { t: 'start' }, onclick: async () => { if (busy) return; busy = true; go.disabled = true; U.snd('start'); await U.start({ startRound: round }); busy = false; go.disabled = false; } }, 'Einsatz starten');
-  const el = h('div.home', h('div.l', h('div.logo-w', h('div.logo', 'Zombie', h('br'), 'Slayer'), blood(2)), h('div.start', h('div.rnd', rb, h('div.tx', rt, rs), h('div', { style: 'display:flex;gap:.3rem' }, minus, plus)), go, h('div', { style: 'display:flex;gap:.4rem' }, h('button.btn.sm', { type: 'button', style: 'flex:1', onclick: () => U.start({ startRound: round, sandbox: true }) }, raw(icon('sandbox')), 'Sandbox'), h('button.btn.sm', { type: 'button', style: 'flex:1', onclick: () => U.go('figur') }, raw(icon('figur')), 'Anpassen')), h('small.ver', 'Version ' + VERSION))),
+  const el = h('div.home', h('div.l', h('div.logo-w', h('div.logo', 'Zombie', h('br'), 'Slayer'), blood(2)), h('div.start', h('div.rnd', rb, h('div.tx', rt, rs), h('div', { style: 'display:flex;gap:.3rem' }, minus, plus)), dif, ser, go, h('div', { style: 'display:flex;gap:.4rem' }, h('button.btn.sm', { type: 'button', style: 'flex:1', onclick: () => U.start({ startRound: round, sandbox: true }) }, raw(icon('sandbox')), 'Sandbox'), h('button.btn.sm', { type: 'button', style: 'flex:1', onclick: () => U.go('figur') }, raw(icon('figur')), 'Anpassen')), h('small.ver', 'Version ' + VERSION))),
     h('div', { style: 'touch-action:none;cursor:grab' }), h('div.r', foe, kit, h('div.gauge.metal', g, h('div', gt, gp))));
   U.scene?.bindDrag(el.children[1]);
   function draw() {
-    const d = D(), L = d.loadout, s = gearScore(L), th = threatOf(s); round = Math.min(round, d.nextRound); rb.replaceChildren(blood(round)); rt.textContent = 'Startrunde'; rs.textContent = round < d.nextRound ? `Freigespielt bis ${d.nextRound}` : round === 1 ? 'Erster Einsatz' : 'Höchste freie Runde'; minus.disabled = round <= 1; plus.disabled = round >= d.nextRound;
-    g.set(th); gt.textContent = '×' + f2(th); const hp = Math.round((round <= 9 ? 150 + 100 * (round - 1) : 950 * Math.pow(1.1, round - 9)) * th); gp.textContent = `Zombies haben rund ${num(hp)} Leben. Bessere Ausrüstung macht sie zäher.`;
+    const d = D(), L = kitOf(d), F = DIFFICULTY[d.diff], s = gearScore(L), th = threatOf(s); round = Math.min(round, d.nextRound); rb.replaceChildren(blood(round)); rt.textContent = 'Startrunde'; rs.textContent = round < d.nextRound ? `Freigespielt bis ${d.nextRound}` : round === 1 ? 'Erster Einsatz' : 'Höchste freie Runde'; minus.disabled = round <= 1; plus.disabled = round >= d.nextRound;
+    g.set(th); gt.textContent = '×' + f2(th); const hp = Math.round((round <= 9 ? 150 + 100 * (round - 1) : 950 * Math.pow(1.1, round - 9)) * th * F.hp); gp.textContent = `${d.diff === 'normal' ? '' : F.name + ': '}Zombies haben rund ${num(hp)} Leben. Bessere Ausrüstung macht sie zäher.`; dif.title = F.text; ser.hidden = !d.streak; ser.textContent = `${d.streak} Extraktion${d.streak > 1 ? 'en' : ''} in Folge: beim nächsten Mal +${Math.round(Math.min(d.streak, CONFIG.money.streakMax) * CONFIG.money.streak * 100)} % Euro`;
     const boss = Math.ceil(round / BOSS_RULES.every) * BOSS_RULES.every, bd = BOSSES[BOSS_ORDER[(boss / BOSS_RULES.every - 1) % BOSS_ORDER.length]], mu = round + 3 >= ROUNDS.mutants.from;
     const sp = Object.values(ENEMIES).filter(e => e.family === 'zombie' && e.spawn?.from <= round + 3 && e.spawn.from > 1).sort((a, b) => b.spawn.from - a.spawn.from).slice(0, 1).map(e => h('span', e.name));
     foe.replaceChildren(h('span.hot', `Runde ${boss}: ${bd?.name || 'Boss'}`), ...(mu ? [h('span.hot', 'Mutanten')] : sp));
-    const cell = (k, w) => { const i = L[k]; return h('button' + (w ? '.w' : ''), { type: 'button', title: i ? itemName(i) : SLOT_NAME[k], style: i ? `--rc:${rarityOf(defOf(i.id)).color}` : '', onclick: () => U.go('lager', i?.uid) }, w && h('span.nm', i ? itemName(i) : 'Leer', h('small', SLOT_NAME[k])), i ? raw(itemPic(defOf(i.id))) : !w && h('small', { style: 'color:var(--faint);font-size:.75rem' }, SLOT_NAME[k]), i && i.n > 1 && h('span.n', i.n)); };
+    const cell = (k, w) => { const i = L[k]; return h('button' + (w ? '.w' : ''), { type: 'button', title: i ? itemName(i) : SLOT_NAME[k], style: i ? `--rc:${rarityOf(defOf(i.id)).color}` : '', onclick: () => U.go('ausruestung', k) }, w && h('span.nm', i ? itemName(i) : 'Leer', h('small', SLOT_NAME[k])), i ? raw(itemPic(defOf(i.id))) : !w && h('small', { style: 'color:var(--faint);font-size:.75rem' }, SLOT_NAME[k]), i && i.n > 1 && h('span.n', i.n)); };
     kit.replaceChildren(cell('primary', 1), cell('secondary', 1), cell('vest'), cell('helmet'), cell('backpack'), cell('belt1'), cell('belt2'), cell('talisman'));
   }
   return { el, draw, frame: .005 };
@@ -46,38 +46,24 @@ export function homePage(U) {
 export function workshopPage(U, arg) {
   const { G } = U, D = () => G.save.data; let tab = 'waffen', sel = arg || null; const list = h('div.list.scroll'), main = h('div.scroll'), seg = segmented([['waffen', 'Ausrüstung'], ['skills', 'Fähigkeiten']], tab, v => { tab = v; U.snd('click'); draw(); }, 'Bereich');
   const el = h('div.cols', h('div', { style: 'display:flex;flex-direction:column;gap:.45rem' }, seg, list), main); list.style.flex = '1';
-  const all = () => [...SLOTS.map(s => D().loadout[s]).filter(Boolean), ...D().stash.items].filter(i => Object.keys(upgradesOf(defOf(i.id))).length);
+  const all = () => { const L = D().loadout, w = i => { const k = SLOTS.findIndex(s => L[s] === i.id); return k < 0 ? 99 : k; }; return Object.values(D().owned).filter(i => Object.keys(upgradesOf(defOf(i.id))).length).sort((a, b) => w(a) - w(b)); };
   function draw() {
     if (tab === 'skills') {
-      list.replaceChildren(h('p', { style: 'color:var(--dim);padding:.4rem' }, 'Fähigkeiten gelten dauerhaft, auch nach dem Tod. Sie machen die Gegner nicht härter.'));
+      list.replaceChildren(h('p', { style: 'color:var(--dim);padding:.4rem' }, 'Fähigkeiten und Ausbauten gelten dauerhaft, auch nach dem Tod. Sie machen die Gegner nicht härter.'));
       main.replaceChildren(h('div.skills', Object.entries(SKILLS).map(([id, s]) => { const l = D().skills[id] || 0, sh = SKILL_SHOP[id], full = l >= s.max, c = skillCost(id, l); return h('div.upc.metal', h('h3', h('span', { style: 'display:flex;gap:.4rem;align-items:center' }, raw(icon(sh.icon)), s.name), pips(l, s.max)), h('p', sh.text + ' ' + sh.unit + ' je Stufe.'), h('button.btn.sm' + (full ? '' : '.amb'), { type: 'button', disabled: full || D().euro < c, data: { skill: id }, onclick: () => { if (!U.pay(c)) return; D().skills[id] = l + 1; G.save.commit(); U.snd('upgrade'); draw(); } }, full ? 'Ausgebaut' : `Stufe ${l + 1} · ${euro(c)}`)); }))); return;
     }
     const l = all(); let cur = l.find(i => i.uid === sel) || l[0]; sel = cur?.uid;
-    list.replaceChildren(...l.map(i => { const d = defOf(i.id), worn = SLOTS.find(s => D().loadout[s] === i); return h('button.row', { type: 'button', style: `--rc:${rarityOf(d).color}`, 'aria-pressed': String(i === cur), onclick: () => { sel = i.uid; U.snd('click'); draw(); } }, h('span.pc', raw(itemPic(d))), h('span', { style: 'min-width:0' }, h('b', itemName(i)), h('small', worn ? SLOT_NAME[worn] : 'Lager'))); }));
-    if (!cur) { main.replaceChildren(h('p', { style: 'color:var(--dim);padding:1rem' }, 'Nichts zum Ausbauen vorhanden. Kaufe zuerst eine Waffe oder Weste beim Händler.')); return; }
+    list.replaceChildren(...l.map(i => { const d = defOf(i.id), worn = SLOTS.find(s => D().loadout[s] === i.id); return h('button.row', { type: 'button', style: `--rc:${rarityOf(d).color}`, 'aria-pressed': String(i === cur), onclick: () => { sel = i.uid; U.snd('click'); draw(); } }, h('span.pc', raw(itemPic(d))), h('span', { style: 'min-width:0' }, h('b', itemName(i)), h('small', worn ? SLOT_NAME[worn] : 'Nicht angelegt'))); }));
+    if (!cur) { main.replaceChildren(h('p', { style: 'color:var(--dim);padding:1rem' }, 'Nichts zum Ausbauen vorhanden. Kaufe zuerst eine Waffe oder Weste unter Ausrüstung.')); return; }
     const d = defOf(cur.id), up = upgradesOf(d);
     const cards = Object.entries(up).map(([id, u]) => {
       const lv = cur.up?.[id] || 0, full = lv >= u.max, c = upgradeCost(id, lv, d), next = { ...cur, up: { ...cur.up, [id]: lv + 1 } }; const eff = [];
-      const a = effective(cur), b = effective(next), T = [['dmg', 'Schaden', 0], ['range', 'Reichweite', 1, ' m'], ['mag', 'Magazin', 0], ['reserve', 'Reserve', 0], ['spread', 'Streuung', 1, '°'], ['head', 'Kopftreffer ×', 2], ['recoil', 'Rückstoß', 2], ['reload', 'Nachladen', 2, ' s'], ['armor', 'Rüstung', 0], ['move', 'Tempo ×', 2], ['hazard', 'Strahlung ×', 2], ['slots', 'Plätze', 0]];
-      for (const [k, n, p, s = ''] of T) if (a[k] !== undefined || b[k] !== undefined) { const x = a[k] ?? 1, y = b[k] ?? 1; if (Math.abs(x - y) > 1e-4) eff.push(`${n} ${x.toFixed(p).replace('.', ',')} → ${y.toFixed(p).replace('.', ',')}${s}`); }
+      const a = effective(cur), b = effective(next), T = [['dmg', 'Schaden', 0], ['range', 'Reichweite', 1, ' m'], ['mag', 'Magazin', 0], ['reserve', 'Reserve', 0], ['spread', 'Streuung', 1, '°'], ['head', 'Kopftreffer ×', 2], ['recoil', 'Rückstoß', 2], ['reload', 'Nachladen', 2, ' s'], ['armor', 'Rüstung', 0], ['move', 'Tempo ×', 2], ['hazard', 'Strahlung ×', 2], ['ammo', 'Mehr Munition', 0, ' %']];
+      for (const [k, n, p, s = ''] of T) if (a[k] !== undefined || b[k] !== undefined) { let x = a[k] ?? 1, y = b[k] ?? 1; if (k === 'ammo') { x *= 100; y *= 100; } if (Math.abs(x - y) > 1e-4) eff.push(`${n} ${x.toFixed(p).replace('.', ',')} → ${y.toFixed(p).replace('.', ',')}${s}`); }
       const poor = D().euro < c.euro || D().parts < c.parts;
       return h('div.upc.metal', h('h3', u.name, pips(lv, u.max)), h('p', full ? 'Höchste Stufe erreicht.' : eff.join(', ') || 'Verbessert das Bauteil.'), h('button.btn.sm' + (full || poor ? '' : '.amb'), { type: 'button', disabled: full || poor, data: { up: id }, onclick: () => { if (D().parts < c.parts || !U.pay(c.euro)) return; D().parts -= c.parts; (cur.up ||= {})[id] = lv + 1; G.save.commit(); U.purse(); U.snd('upgrade'); draw(); } }, full ? 'Ausgebaut' : h('span', `${euro(c.euro)} · ${c.parts} Teile`)));
     });
     main.replaceChildren(h('div', { style: 'display:grid;gap:.5rem;grid-template-columns:minmax(13rem,1fr) 1.6fr;align-items:start' }, h('div.det.metal', h('div', h('h2', itemName(cur)), subLine(d)), h('div.pic', { style: 'color:#cfcab8' }, raw(itemPic(d))), statTable(cur)), h('div.up-g', { style: 'grid-template-columns:repeat(auto-fit,minmax(11rem,1fr))' }, cards)));
-  }
-  return { el, draw, frame: 0 };
-}
-
-export function traderPage(U) {
-  const { G } = U, D = () => G.save.data; let tr = TRADERS[0], sel = null; const list = h('div.list'), shelf = h('div.shopg.scroll'), det = h('div.det.metal'), el = h('div.shop3', list, shelf, det);
-  const buy = o => { const d = defOf(o.id); if (o.lock) return; const inst = makeInst(o.id); if (d.kind === 'backpack' || d.stack > 1) inst.n = 1; const st = D().stash; if (D().euro < o.price) return U.pay(o.price); const spot = grid.autoPlace(st, inst); if (!spot) return U.toast('Kein Platz im Lager', 'bad'); U.pay(o.price); U.toast(d.name + ' gekauft, liegt im Lager'); draw(); };
-  function draw() {
-    const best = Math.max(D().stats.bestRound, D().nextRound - 1), stock = stockFor(tr, allDefs(), best, D().shopSeed), own = id => [...D().stash.items, ...SLOTS.map(s => D().loadout[s]).filter(Boolean)].filter(i => i.id === id).reduce((a, i) => a + (i.n || 1), 0);
-    list.replaceChildren(...TRADERS.map(t => h('button.row', { type: 'button', 'aria-pressed': String(t === tr), onclick: () => { tr = t; sel = null; U.snd('click'); draw(); } }, h('span', h('b', t.name), h('small', t.who)))), h('p', { style: 'color:var(--dim);font-size:.92rem;padding:.4rem .2rem' }, `„${tr.line}“`));
-    if (!sel || !stock.some(o => o.id === sel)) sel = stock.find(o => !o.lock)?.id;
-    shelf.replaceChildren(...stock.map(o => { const d = defOf(o.id), n = own(o.id); return h('button.card' + (o.lock ? '.lock' : ''), { type: 'button', style: `--rc:${rarityOf(d).color}`, 'aria-pressed': String(o.id === sel), data: { id: o.id }, onclick: () => { sel = o.id; U.snd('click'); draw(); } }, h('b', d.name), h('span.pc', raw(itemPic(d))), h('span.pr', o.lock ? h('span.no', 'Ab Runde ' + o.lock) : h('span' + (D().euro < o.price ? '.no' : ''), euro(o.price)), n > 0 && h('span.own', 'Besitz ' + n)), o.deal && h('span.deal', 'Angebot')); }));
-    const o = stock.find(x => x.id === sel); if (!o) { det.replaceChildren(); return; } const d = defOf(o.id), cmp = slotsFor(d).map(s => D().loadout[s]).find(Boolean), poor = D().euro < o.price;
-    det.replaceChildren(h('div', h('h2', d.name), subLine(d)), h('div.pic', { style: 'color:#cfcab8' }, raw(itemPic(d))), h('div.body.scroll', d.kind !== 'weapon' && h('p.sub', d.desc), statTable({ id: d.id }, cmp), cmp && h('p.sub', { style: 'font-size:.82rem' }, 'Vergleich mit ' + itemName(cmp))), h('button.btn.pri', { type: 'button', data: { t: 'buy' }, disabled: !!o.lock || poor, onclick: () => buy(o) }, o.lock ? 'Ab Runde ' + o.lock : poor ? `Es fehlen ${euro(o.price - D().euro)}` : 'Kaufen · ' + euro(o.price)));
   }
   return { el, draw, frame: 0 };
 }
@@ -120,9 +106,11 @@ export function settingsPage(U, inGame) {
 
 // ---------- Ergebnis nach dem Einsatz ----------
 export function resultView(U, sum, booked, onClose) {
-  const won = sum.result === 'extracted', bag = won ? booked.items : sum.lost || [], worth = bag.reduce((a, i) => a + (defOf(i.id).value || 0) * (i.n || 1), 0), ln = (a, b, c) => h('div.ln' + (c ? '.' + c : ''), h('span', a), h('b', b));
+  const won = sum.result === 'extracted', bag = sum.bag || [], finds = won ? booked.finds : sum.finds || [], ln = (a, b, c) => h('div.ln' + (c ? '.' + c : ''), h('span', a), h('b', b));
+  const tiles = l => h('div.loot' + (won ? '' : '.lost'), l.map((i, k) => { const e = itemEl(i); e.style.animationDelay = Math.min(k * 60, 1200) + 'ms'; return e; })), pctB = Math.round((sum.bonus || 0) * 100);
   const kn = sum.killer && (ENEMIES[sum.killer]?.name || BOSSES[sum.killer]?.name);
   const n = h('b', '0 €'); let t0 = 0; const tick = t => { t0 ||= t; const k = Math.min(1, (t - t0) / 900); n.textContent = euro(booked.gain * (1 - (1 - k) ** 3)); if (k < 1 && n.isConnected) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
-  return h('div.res' + (won ? '' : '.dead'), h('div.hd', h('div', h('h1', won ? 'Entkommen' : 'Gefallen'), h('p.sub', won ? 'Alles im Rucksack gehört dir. Der nächste Einsatz beginnt eine Runde später.' : `${kn ? kn + ' hat dich erwischt. ' : ''}Die mitgeführte Ausrüstung ist verloren, 15 % des Geldes bleiben.`)), h('div.rr', blood(sum.round), h('span', 'Runde', h('br'), 'erreicht')), h('div', { style: 'display:flex;gap:.6rem;align-items:center' }, h('button.btn.pri', { type: 'button', style: 'min-height:2.9rem;min-width:11rem', data: { t: 'weiter' }, onclick: onClose }, 'Zum Menü'), h('span', { style: 'color:var(--dim)' }, `Nächster Start: Runde ${booked.nextRound}`))),
-    h('div.pn.metal.scroll', h('div', ln('Getötet', `${num(sum.kills || 0)} (${num(sum.headshots || 0)} Kopftreffer)`), sum.bosses > 0 && ln('Bosse', num(sum.bosses)), ln('Dauer', clock(sum.time || 0)), ln('Punkte gesammelt', num(sum.points || 0)), sum.quest && ln('Reaktor', 'angefahren'), h('div.ln.sum', h('span', won ? 'Verdient' : 'Gerettet'), n)), h('div.grp', h('div.t', won ? 'Beute' : 'Verloren', h('small', bag.length ? `Wert ${euro(worth)}` : '')), bag.length ? h('div.loot' + (won ? '' : '.lost'), bag.map((i, k) => { const e = itemEl({ ...i, r: 0 }); e.style.animationDelay = Math.min(k * 60, 1200) + 'ms'; return e; })) : h('p', { style: 'color:var(--dim)' }, 'Nichts im Rucksack.'))));
+  return h('div.res' + (won ? '' : '.dead'), h('div.hd', h('div', h('h1', won ? 'Entkommen' : 'Gefallen'), h('p.sub', won ? 'Geld, Beute und Funde gehören dir. Der nächste Einsatz beginnt eine Runde später.' : `${kn ? kn + ' hat dich erwischt. ' : ''}Beute und Funde sind weg, 15 % des Geldes bleiben. Deine eigene Ausrüstung behältst du.`)), h('div.rr', blood(sum.round), h('span', 'Runde', h('br'), 'erreicht')), h('div', { style: 'display:flex;gap:.6rem;align-items:center' }, h('button.btn.pri', { type: 'button', style: 'min-height:2.9rem;min-width:11rem', data: { t: 'weiter' }, onclick: onClose }, 'Zum Menü'), h('span', { style: 'color:var(--dim)' }, `Nächster Start: Runde ${booked.nextRound}`))),
+    h('div.pn.metal.scroll', h('div', ln('Getötet', `${num(sum.kills || 0)} (${num(sum.headshots || 0)} Kopftreffer)`), sum.bosses > 0 && ln('Bosse', num(sum.bosses)), ln('Dauer', clock(sum.time || 0)), sum.quest && ln('Reaktor', 'angefahren'), ln('Geld aus dem Einsatz', euro(sum.euro || 0)), ln('Wert der Beute', won ? '+' + euro(sum.loot || 0) : h('s', euro(sum.loot || 0))), won && pctB > 0 && ln(`Serie, ${sum.streak + 1}. Extraktion in Folge`, `+${pctB} %`), won && booked.parts > 0 && ln('Teile', '+' + num(booked.parts)), h('div.ln.sum', h('span', won ? 'Verdient' : 'Gerettet'), n)),
+      finds.length > 0 && h('div.grp', h('div.t', won ? 'Gehört jetzt dir' : 'Nicht herausgebracht'), tiles(finds.map(id => ({ id })))), h('div.grp', h('div.t', won ? 'Beute zu Geld gemacht' : 'Beute verloren'), bag.length ? tiles(bag) : h('p', { style: 'color:var(--dim)' }, 'Keine Beute dabei.'))));
 }

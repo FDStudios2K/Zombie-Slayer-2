@@ -82,7 +82,7 @@ export function createStations(S) {
           if (p.pos.x > x0 && p.pos.x < x1 && p.pos.z > z0 && p.pos.z < z1) p.hurt(d.player * 0.2, { kind: 'fire', dot: true });
         } });
     },
-    ammo(s, f) { let left = 3; T.addSpot({ id: s.id, type: 'ammo', ...f, r: 1.4, get(o) { if (left <= 0) return false; o.text = 'Munitionskiste'; o.cost = 1500; return true; }, use(o) { if (S.pay(o.cost, 'ammo')) { left--; S.weapons.refill(1, true); if (left <= 0) set(s.id, 'used'); } } }); },
+    ammo(s, f) { let left = 4; T.addSpot({ id: s.id, type: 'ammo', ...f, r: 1.4, get(o) { if (left <= 0) return false; o.text = 'Munitionskiste'; o.cost = 1000; return true; }, use(o) { if (S.pay(o.cost, 'ammo')) { left--; S.weapons.refill(1, true); if (left <= 0) set(s.id, 'used'); } } }); },
   };
   const trapO = { src: 'trap', byPlayer: true, points: false, w: null, dx: 0, dz: 1, head: false, knock: 0, stagger: 0, dismember: 0.2, perp: 0, noFx: false, bounce: true, weak: null, x: 0, z: 0 }; const trapHit = k => { trapO.src = 'trap'; trapO.weak = null; return trapO; };
 

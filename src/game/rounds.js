@@ -52,7 +52,7 @@ export function createRounds(S) {
   R.isBoss = r => r % BOSS_RULES.every === 0;
   function start() {
     const n = S.round; setMix(n); S.state = 'wave'; R.roundT = 0; R.queue = roundCount(n); const boss = R.isBoss(n) ? S.bossSys.pick(n) : null; if (boss) R.queue = Math.round(R.queue * BOSS_RULES.addsShare);
-    R.spawnT = 0.5; evR.n = n; evR.boss = boss; S.emit('roundStart', evR); S.powerups.newRound(); S.stations.newRound();
+    R.spawnT = 0.5; evR.n = n; evR.boss = boss; S.emit('roundStart', evR); S.powerups.newRound(); S.stations.newRound(); S.loot.scatter();
     if (boss) { const two = n >= BOSS_RULES.doubleFrom; S.after(3, () => { if (S.ended) return; S.bossSys.spawn(boss, { hpMul: two ? BOSS_RULES.doubleHp : 1 }); if (two) S.after(6, () => { if (!S.ended) S.bossSys.spawn(S.bossSys.pick(n + BOSS_RULES.every * 2), { hpMul: BOSS_RULES.doubleHp }); }); }); R.bossPending = 3.2 + (two ? 6 : 0); } else R.bossPending = 0;
   }
   function finish() {
@@ -65,7 +65,7 @@ export function createRounds(S) {
   R.onKill = (e, o) => {
     if (S.state !== 'wave' || e.boss && S.bosses.length) return; if (R.queue <= 0 && R.bossPending <= 0 && !S.bosses.length && counted() === 0 && o.src !== 'nuke' && R.enabled) S.slowmo(CONFIG.feel.lastKillSlow, CONFIG.feel.lastKillTime);
   };
-  R.interval = () => Math.max(ROUNDS.spawn.min, ROUNDS.spawn.start * Math.pow(ROUNDS.spawn.mul, S.round - 1)) * R.extraMul;
+  R.interval = () => Math.max(ROUNDS.spawn.min, ROUNDS.spawn.start * Math.pow(ROUNDS.spawn.mul, S.round - 1)) * R.extraMul * S.diff.spawn;
 
   const cap = () => S.sandbox ? S.maxAlive : Math.min(S.maxAlive, CONFIG.limits.aliveByRound[0] + CONFIG.limits.aliveByRound[1] * S.round);
   R.update = dt => {

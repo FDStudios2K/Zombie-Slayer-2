@@ -41,7 +41,7 @@ async function boot() {
   G.ui = createUI(G); const { loading } = G.ui; loading.tip();
   await step(.08, 'Grafik wird vorbereitet');
   let gfx; try { gfx = createGfx(G, canvas); } catch (e) { console.error(e); fail('3D-Grafik nicht verfügbar', 'Der Browser stellt kein WebGL 2 bereit. Bitte Browser aktualisieren oder Hardwarebeschleunigung einschalten.'); return; }
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); running = false; fail('Die Grafik wurde vom Gerät angehalten', 'Bitte die Seite neu laden. Der Spielstand im Lager ist gespeichert.'); });
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); running = false; fail('Die Grafik wurde vom Gerät angehalten', 'Bitte die Seite neu laden. Dein Spielstand ist gespeichert.'); });
   gfx.setBrightness(EXPOSURE * settings.brightness);
   G.audio = createAudio(G); G.audio.load('menu').catch(() => {}); attachAudioEvents(G);
   G.crowd = createCrowd(G);

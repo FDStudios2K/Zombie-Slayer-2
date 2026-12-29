@@ -1,4 +1,4 @@
-// Beute und Aufsammelbares: Powerups, Munitionskisten, Fundstücke, Rucksack, Ausrüstungswert
+// Beute und Aufsammelbares: Powerups, Munitionskisten, Fundstücke, Ausrüstungswert
 import { CONFIG } from '../../data/config.js';
 import { ITEMS, RARITY } from '../../data/items.js';
 import { WEAPONS, UPGRADES } from '../../data/weapons.js';
@@ -17,10 +17,9 @@ export function gearScore(L) {
 
 export function createLoot(S) {
   const C = CONFIG.drops, rng = S.rng, L = { items: [] }, pool = [];
-  const sizeOf = id => ITEMS[id] ? ITEMS[id].size || 1 : 3;
-  L.used = () => S.bag.reduce((n, i) => n + sizeOf(i.id), 0);
-  L.slots = () => S.player.slots();
-  const nameOf = id => (ITEMS[id] || WEAPONS[id] || { name: id }).name;
+  const defOf = id => ITEMS[id] || WEAPONS[id];
+  // Geldwert der Beute: S.bag = was beim Extrahieren zu Euro wird, S.finds = neue Ausrüstung, die dann dauerhaft dir gehört
+  L.value = () => Math.round(S.bag.reduce((n, i) => n + (defOf(i.id).value || 0) * i.n, 0) * S.diff.euro);
 
   // ---------- Würfeln ----------
   const table = Object.entries(ITEMS).filter(([, d]) => d.weight > 0).map(([id, d]) => ({ id, w: d.weight, r: rarityIndex(d.rarity), mutant: !!d.mutant }))
@@ -35,34 +34,43 @@ export function createLoot(S) {
   // ---------- Fallen lassen ----------
   L.spawn = (kind, id, n, x, z, life, color) => {
     if (L.items.length >= CONFIG.limits.pickups) { const i = L.items.findIndex(k => k.kind !== 'powerup' && k.kind !== 'quest'); if (i >= 0) remove(i); }
-    const o = pool.pop() || { pos: new Vector3() }; const f = { x, z }; if (S.nav.nearest && S.nav.isFree && !S.nav.isFree(x, z)) S.nav.nearest(x, z, f); o.pos.set(f.x, 0.05, f.z); o.kind = kind; o.id = id; o.n = n; o.t = life; o.age = 0; o.color = color; o.fx = S.fx.pickupGlow(o.pos, color); o.deny = 0; L.items.push(o); return o;
+    const o = pool.pop() || { pos: new Vector3() }; const f = { x, z }; if (S.nav.nearest && S.nav.isFree && !S.nav.isFree(x, z)) S.nav.nearest(x, z, f); o.pos.set(f.x, 0.05, f.z); o.kind = kind; o.id = id; o.n = n; o.t = life; o.age = 0; o.color = color; o.fx = S.fx.pickupGlow(o.pos, color); o.found = false; L.items.push(o); return o;
   };
   L.drop = (id, n, x, z) => { const d = ITEMS[id] || WEAPONS[id]; if (d) return L.spawn('loot', id, n, x, z, C.lootLife, RARITY[RAR[rarityIndex(d.rarity)]].color); };
   L.dropFrom = (e, o) => {
     const x = e.pos.x, z = e.pos.z, mut = e.def.family === 'mutant'; if (e.boss || !S.nav.reachable(x, z)) return;
     if (S.powerups.tryDrop(x, z)) return;
-    if (rng() < C.ammo * (mut ? 3 : 1) * need()) { L.spawn('ammo', 'ammo', 1, x, z, C.ammoLife, '#d8c08a'); return; }
+    dry++; const nd = need();
+    if (rng() < C.ammo * (mut ? 3 : 1) * nd * S.diff.ammo || nd > 1.7 && dry >= C.ammoPity) { dry = 0; L.spawn('ammo', 'ammo', 1, x, z, C.ammoLife, '#d8c08a'); return; }
     if (rng() < (mut ? C.lootMutant : C.loot) * (1 + S.player.luck * 0.6)) L.drop(L.roll({ mutant: mut, luck: mut ? 0.5 : 0 }), 1, x, z);
   };
-  // Wer wenig Munition hat, findet etwas eher welche
-  const need = () => { let f = 0, n = 0; for (const w of S.player.weapons) if (w.s.reserve) { f += w.reserve / w.s.reserve; n++; } return n ? clamp(1.7 - f / n * 1.1, 0.6, 1.7) : 1; };
-
-  // ---------- Rucksack ----------
-  const evI = { item: null, n: 1, full: false, pos: new Vector3() };
-  L.add = (id, n = 1, up) => {
-    const d = ITEMS[id]; if (d && d.kind === 'use') { for (const b of S.player.belt) if (b && b.id === id) { if (b.linked) { if (S.player.grenades < (d.stack || 1)) { S.player.grenades++; return true; } } else if (b.n < (d.stack || 1)) { b.n += n; return true; } } for (let i = 0; i < 2; i++) if (!S.player.belt[i]) { S.player.belt[i] = { id, n }; if (d.grenade && S.player.grenades === 0) { S.player.grenadeId = d.grenade; S.player.grenades = n; S.player.belt[i].linked = true; } return true; } }
-    const st = d && d.stack > 1 ? S.bag.find(b => b.id === id && b.n < d.stack) : null; if (st) { st.n += n; return true; }
-    if (L.used() + sizeOf(id) > L.slots()) return false; S.bag.push(WEAPONS[id] ? { id, n, pap: 0, up: up || {} } : { id, n }); return true;
+  // Wer wenig Munition hat, findet deutlich eher welche: volle Taschen 0,6-fach, leere 2,4-fach
+  let dry = 0; const need = () => { let f = 0, n = 0; for (const w of S.player.weapons) if (w.s.reserve) { f += w.reserve / w.s.reserve; n++; } return n ? clamp(2.4 - f / n * 2, 0.6, 2.4) : 1; };
+  // Zu Rundenbeginn liegen Munitionskisten in Räumen, die schon offen sind, nicht direkt vor den Füßen
+  L.scatter = () => {
+    const have = L.items.filter(o => o.kind === 'ammo' && o.found).length, want = Math.min(C.ammoFind[1], C.ammoFind[0] + Math.floor(S.round / 5)), p = S.player.pos;
+    for (let i = have, tr = 0; i < want && tr < 60; tr++) { const a = rng() * TAU, d = 8 + rng() * 20, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (!S.nav.isFree(x, z) || !S.nav.reachable(x, z) || S.nav.dist && S.nav.dist(x, z) > 45 || L.items.some(o => Math.hypot(o.pos.x - x, o.pos.z - z) < 5)) continue; L.spawn('ammo', 'ammo', 1, x, z, C.ammoFindLife, '#d8c08a').found = true; i++; }
   };
-  L.dropBag = i => { const it = S.bag[i]; if (it) { S.bag.splice(i, 1); L.drop(it.id, it.n, S.player.pos.x + S.player.aimDir.x * 2.2, S.player.pos.z + S.player.aimDir.z * 2.2).hold = 2; } };
+
+  // ---------- Beute ----------
+  const evI = { item: null, n: 1, fresh: false, pos: new Vector3() };
+  L.add = (id, n = 1) => {
+    const d = defOf(id); if (!d) return false; evI.fresh = false;
+    if (d.kind === 'use') {
+      const P = S.player, max = d.stack || 1; if (!S.owned.has(id)) { evI.fresh = !S.finds.has(id); S.finds.add(id); }
+      for (const b of P.belt) if (b && b.id === id) { if (b.linked) { if (P.grenades < max) { P.grenades++; return true; } } else if (b.n < max) { b.n = Math.min(max, b.n + n); return true; } }
+      for (let i = 0; i < 2; i++) if (!P.belt[i]) { P.belt[i] = { id, n }; if (d.grenade && P.grenades === 0) { P.grenadeId = d.grenade; P.grenades = n; P.belt[i].linked = true; } return true; }
+    } else if (d.kind !== 'loot' && !S.owned.has(id) && !S.finds.has(id)) { S.finds.add(id); evI.fresh = true; return true; }
+    const st = S.bag.find(b => b.id === id); if (st) st.n += n; else S.bag.push({ id, n }); return true;
+  };
 
   function remove(i) { const o = L.items[i]; if (o.fx && o.fx.stop) o.fx.stop(); o.fx = null; L.items.splice(i, 1); pool.push(o); }
   L.remove = o => { const i = L.items.indexOf(o); if (i >= 0) remove(i); };
   function take(o) {
-    evI.pos.copy(o.pos); evI.full = false;
+    evI.pos.copy(o.pos); evI.fresh = false;
     if (o.kind === 'powerup') { S.powerups.collect(o.id, o.pos); return true; }
     if (o.kind === 'ammo') { const p = S.player; if (p.weapons.every(w => w.reserve >= w.s.reserve)) return false; S.weapons.refill(C.ammoFrac); evI.item = { id: 'ammo', name: 'Munition', n: 1 }; S.emit('pickup', evI); return true; }
-    if (o.kind === 'loot') { const d = ITEMS[o.id] || WEAPONS[o.id]; if (L.add(o.id, o.n)) { evI.item = { id: o.id, name: d.name, n: o.n, rarity: rarityIndex(d.rarity), value: d.value }; S.emit('pickup', evI); return true; } if (S.time > o.deny) { o.deny = S.time + 4; S.emit('denied', { reason: 'bag', id: o.id }); S.msg('Rucksack voll', nameOf(o.id), 'warn'); } return false; }
+    if (o.kind === 'loot') { const d = defOf(o.id); if (!d || !L.add(o.id, o.n)) return false; evI.item = { id: o.id, name: d.name, n: o.n, rarity: rarityIndex(d.rarity), value: d.value, fresh: evI.fresh }; S.emit('pickup', evI); return true; }
     return false;
   }
   L.update = dt => {

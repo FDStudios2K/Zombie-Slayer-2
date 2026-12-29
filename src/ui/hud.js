@@ -20,7 +20,7 @@ export function createHud(G) {
   const bossBox = h('div', { style: 'width:100%;display:grid;gap:.4rem' }), bossEls = [];
   const exT = h('b'), exA = h('span'), exB = h('i'), exBar = h('div.hb', exB), ext = h('div.ext', { hidden: true }, exT, h('div', exA, exBar));
   const pws = h('div.pws'), pwEls = new Map(), msgs = h('div.msgs', { 'aria-live': 'polite' }), tc = h('div.h-tc', bossBox, ext, pws, msgs);
-  // --- rechts oben: Karte, Rucksack ---
+  // --- rechts oben: Karte, Beute ---
   const mini = h('canvas', { width: 192, height: 192 }), bagN = h('span'), bag = h('div.h-bag', raw(icon('pack')), bagN), tr = h('div.h-tr', bag, mini);
   // --- unten: Leben, Waffe ---
   const perks = h('div.perks'), hpI = h('i'), hpU = h('u'), hpC = h('em'), hpN = h('b'), hp = h('div.hp', hpU, hpI, hpC, hpN);
@@ -72,7 +72,7 @@ export function createHud(G) {
       const e = dds[di++ % dds.length]; e.style.transform = `rotate(${a}rad)`; anim(e, [{ opacity: .95 }, { opacity: .8, offset: .4 }, { opacity: 0 }], { duration: 950 });
     },
     message: d => message(d.text, d.sub, d.kind),
-    pickup: d => { if (d.used || !d.item) return; const f = defOf(d.item.id); pick(d.item.pap ? weaponName(d.item.id, d.item.pap) : d.item.id === 'ammo' ? 'Munition' : f.name, d.item.n > 1 ? '×' + d.item.n : f.value && f.kind === 'loot' && d.item.id !== 'ammo' ? num(f.value) + ' €' : '', rarityOf(f)?.color); },
+    pickup: d => { if (d.used || !d.item) return; const f = defOf(d.item.id); pick(d.item.pap ? weaponName(d.item.id, d.item.pap) : d.item.id === 'ammo' ? 'Munition' : f.name, d.item.fresh ? 'neu, extrahiere damit' : d.item.n > 1 ? '×' + d.item.n : f.value && f.kind === 'loot' && d.item.id !== 'ammo' ? num(f.value) + ' €' : '', rarityOf(f)?.color); },
     partFound: d => pick(QUEST.parts[d.id]?.name || d.id, 'gefunden', '#dd9a2e'),
     denied: d => { prm.classList.add('no'); anim(prm, [{ transform: 'translateX(calc(-50% - 5px))' }, { transform: 'translateX(calc(-50% + 5px))' }, { transform: 'translateX(calc(-50% - 3px))' }, { transform: 'translateX(-50%)' }], { duration: 220 }); if (d?.reason === 'points') anim(pts, [{ filter: 'sepia(1) saturate(6) hue-rotate(-50deg)' }, { filter: 'none' }], { duration: 500 }); },
     armorBreak: d => { if (d.what === 'player') anim(ar, [{ filter: 'brightness(4)' }, { filter: 'none' }], { duration: 500 }); },
@@ -178,6 +178,7 @@ export function createHud(G) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 192, 192); g.save(); g.beginPath(); g.arc(96, 96, 95, 0, 7); g.clip();
     const X = x => 96 + (x - p.x) * k, Z = z => 96 + (z - p.z) * k, q = k / m.k; g.globalAlpha = .9; g.drawImage(m.c, X(m.b.x0 - 4), Z(m.b.z0 - 4), m.c.width * q, m.c.height * q); g.globalAlpha = 1;
     g.fillStyle = '#d2432c'; for (const e of s.enemies || []) if (e && !e.dead && e.pos && e.hp !== 0) { const x = X(e.pos.x), y = Z(e.pos.z); if (Math.hypot(x - 96, y - 96) < 92) { g.beginPath(); g.arc(x, y, e.boss ? 7 : 3.4, 0, 7); g.fill(); } }
+    for (const o of s.loot?.items || []) if (o.kind === 'ammo') { const x = X(o.pos.x), y = Z(o.pos.z); if (Math.hypot(x - 96, y - 96) < 92) { g.fillStyle = '#f3c36b'; g.fillRect(x - 4, y - 3, 8, 6); } }
     for (const o of s.extraction?.points || []) if (o.pos) { g.fillStyle = '#8fa76a'; g.fillRect(X(o.pos.x) - 5, Z(o.pos.z) - 5, 10, 10); }
     g.translate(96, 96); g.rotate(Math.PI - (s.player.aimYaw ?? s.player.yaw ?? 0)); g.fillStyle = '#f4ecd4'; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.fill(); g.restore();
   }
@@ -204,7 +205,7 @@ export function createHud(G) {
       pts.set(s.points); if (gAcc && (gT -= dt) <= 0) { gain(gAcc); gAcc = 0; gT = .12; }
       vitals(p); weapon(p); prompt(s); bosses(s); powerups(s); extraction(s); pointers(s);
       if (t10 === 1) objective(s); if (t10 % 3 === 2) drawMini(s);
-      if (t10 === 3) { const used = s.loot?.used?.() ?? (s.bag || []).reduce((a, b) => a + (defOf(b.id).size || 1), 0), cap = p.slots?.() ?? s.bagSlots ?? 0; set(bagN, 'text', cap ? used + '/' + cap : String(used)); set(bag, 'cls', 'h-bag' + (cap && used >= cap ? ' full' : '')); }
+      if (t10 === 3) { const n = s.finds?.size || 0; set(bagN, 'text', 'Beute ' + num(s.loot?.value?.() || 0) + ' €' + (n ? ' · ' + n + ' neu' : '')); }
       if (device === 'mouse') { const m = G.input.mouse(); xh.style.transform = `translate(${m.x}px,${m.y}px)`; const g = Math.round(5 + (p.spread || 1) * 3.2); if (xh._g !== g) { xh._g = g; xh.style.setProperty('--g', g + 'px'); } }
       if (G.input?.pressed('map')) { set(big, 'hide', !big.hidden); if (!big.hidden) drawBig(s); }
       const sf = G.settings.showFps || s.sandbox; set(fps, 'hide', !sf); if (sf && t10 === 4) { const g = G.gfx?.stats || {}; set(fps, 'text', `${Math.round(g.fps || 0)} fps  ${(g.frameMs || 0).toFixed(1)} ms  ${g.drawCalls || 0} dc  ${Math.round((g.tris || 0) / 1000)}k  ×${(g.scale || 1).toFixed(2)}`); }

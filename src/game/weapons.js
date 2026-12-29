@@ -48,7 +48,7 @@ export function createWeapons(S) {
     s.pct = (d.dmgPct || 0) * (1 + 0.35 * w.pap);
     s.mag = d.mag ? Math.max(1, Math.round(d.mag * (P ? P.mag : 1) * (1 + UPGRADES.magazin.mag * lv('magazin')))) : 0;
     if (P && d.mag <= 2 && d.mag) s.mag = d.mag + w.pap;
-    s.reserve = d.reserve ? Math.round(d.reserve * (P ? P.reserve : 1) * (1 + UPGRADES.magazin.reserve * lv('magazin'))) : 0;
+    s.reserve = d.reserve ? Math.round(d.reserve * (P ? P.reserve : 1) * (1 + UPGRADES.magazin.reserve * lv('magazin')) * p.ammoMul) : 0;
     s.rpm = d.rpm * p.perkFx('rate', 1);
     s.reload = (d.reload || 1) / (p.perkFx('reload', 1) * (1 + S.skill('nachladen', 'reload')) * (p.fx.reload || 1) * (1 + UPGRADES.griff.reload * lv('griff')));
     s.spread = (d.spread || 0) * (1 + UPGRADES.visier.spread * lv('visier')) * p.perkFx('spread', 1);

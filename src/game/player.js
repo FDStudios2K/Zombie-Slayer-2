@@ -27,7 +27,7 @@ export function createPlayer(S, character) {
     weapons: [], cur: 0, meleeWeapon: null, temp: null, grenades: 0, grenadeId: 'granate', belt: [null, null],
     down: false, downT: 0, dead: false, sprinting: false, rolling: 0, rollCd: 0, iframes: 0, grace: 0, aiming: false, steady: 0,
     slowT: 0, slowMul: 1, stunT: 0, burnT: 0, burnDps: 0, held: 0, holder: null, useT: 0, useSlot: -1, useMax: 0,
-    reloading: 0, spread: 1, light: true, carry: null, lastHurt: -99, staLast: -99, hazardMul: 1, luck: 0, fx: talFx,
+    ammoMul: 1, reloading: 0, spread: 1, light: true, carry: null, lastHurt: -99, staLast: -99, hazardMul: 1, luck: 0, fx: talFx,
     actor: null, lockYaw: 0, stepT: 0, clip: '', assist: null, idle: 0,
     get weapon() { return p.temp || p.weapons[p.cur] || null; },
   };
@@ -41,6 +41,7 @@ export function createPlayer(S, character) {
     if (talFx.hazard) haz *= talFx.hazard;
     p.maxHp = Math.round(max); p.maxStamina = sta; p.hazardMul = haz; p.moveMul = spd;
     p.luck = S.skill('glueck', 'luck') + (talFx.luck || 0);
+    p.ammoMul = 1 + (pack && pack.ammo || 0) + S.skill('tragkraft', 'ammo');
     p.maxArmor = (vest ? vest.armor : 0) + (helm ? helm.armor : 0);
     p.hp = Math.min(p.hp, p.maxHp); p.stamina = Math.min(p.stamina, sta);
   }
@@ -63,14 +64,13 @@ export function createPlayer(S, character) {
   };
   p.removePerk = id => {
     const i = p.perks.indexOf(id); if (i < 0) return;
-    p.perks.splice(i, 1); recompute(); if (PERKS[id].fx.revive) p.revives = 0;
+    p.perks.splice(i, 1); recompute(); if (PERKS[id].fx.revive) p.revives = Math.min(p.revives, S.diff.revives);
     if (PERKS[id].fx.slots && p.weapons.length > S.weapons.slots()) { S.weapons.drop(p.weapons.length - 1); }
     S.weapons.refresh(); S.emit('perk', { id, on: false });
   };
-  p.slots = () => (pack ? pack.slots : 6) + S.skill('tragkraft', 'slots');
 
   p.setup = () => {
-    recompute(); p.hp = p.maxHp; p.armor = p.maxArmor; p.stamina = p.maxStamina;
+    recompute(); p.revives = S.diff.revives; p.hp = p.maxHp; p.armor = p.maxArmor; p.stamina = p.maxStamina;
     if (G.crowd) { p.actor = G.crowd.spawn(charId, { scale: 1 }); if (p.actor) { p.actor.pos.copy(p.pos); p.actor.yaw = p.yaw; if (cfg && p.actor.customize) p.actor.customize(cfg); } }
     if (L.primary) S.weapons.give(L.primary.id, L.primary.pap || 0, L.primary, true);
     if (L.secondary) S.weapons.give(L.secondary.id, L.secondary.pap || 0, L.secondary, true);
@@ -115,6 +115,8 @@ export function createPlayer(S, character) {
   p.addRad = (amount, src) => { if (S.god || p.dead) return; p.rad = clamp(p.rad + amount * p.hazardMul, 0, CONFIG.rad.max); p.radLast = S.time; };
   p.radLast = -99;
   p.heal = n => { p.hp = Math.min(p.hpCap, p.hp + n); S.emit('heal', { n }); };
+  // Heilung durch Abschüsse: still, ohne Heilton. Hilft auch mitten im Gedränge
+  p.leech = (e, o) => { if (p.down || p.dead || o.src === 'trap' || o.src === 'nuke') return; const K = C.leech, n = e.boss ? K.boss : e.def.family === 'mutant' ? K.mutant : o.src === 'melee' ? K.melee : o.head ? K.head : K.kill; p.hp = Math.min(p.hpCap, Math.max(p.hp, p.hp + n * S.diff.leech)); };
   p.addArmor = n => { p.armor = Math.min(Math.max(p.maxArmor, 60), p.armor + n); };
   p.stun = (t, slow = 0.5) => { if (S.god || p.dead) return; p.stunT = Math.max(p.stunT, t); p.stunMul = slow; S.fx.chroma(1); };
   p.stunMul = 0.5;

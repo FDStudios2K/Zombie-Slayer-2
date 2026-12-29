@@ -186,10 +186,10 @@ export function createEnemies(S) {
     if (!def.id) def.id = id;
     const e = pool.pop() || new Enemy(); e.S = S; e.id = uid++; e.def = def; e.type = id; e.boss = null; e.alive = true; e.extra = !!o.extra;
     const mapX = o.x !== undefined ? o.x : o.at.pos.x, mapZ = o.z !== undefined ? o.z : o.at.pos.z; e.pos.set(mapX, 0, mapZ); e.y = 0; e.yaw = o.yaw !== undefined ? o.yaw : o.at ? o.at.yaw : Math.atan2(S.player.pos.x - mapX, S.player.pos.z - mapZ);
-    const isBoss = def.family === 'boss', T = S.threatK, base = S.rounds ? S.rounds.hp(S.round) : 150;
-    e.maxHp = e.hp = Math.round(base * def.hp * (1 + T * THREAT.hp) * (o.hpMul || 1)); e.dmgK = (1 + Math.min(ROUNDS.dmgMax - 1, ROUNDS.dmgGrow * (S.round - 1))) * (1 + T * THREAT.dmg) * (o.dmgMul || 1); e.dmg = def.dmg * e.dmgK;
+    const isBoss = def.family === 'boss', T = S.threatK, F = S.diff, base = S.rounds ? S.rounds.hp(S.round) : 150;
+    e.maxHp = e.hp = Math.round(base * def.hp * (1 + T * THREAT.hp) * (o.hpMul || 1) * (isBoss ? F.boss : F.hp)); e.dmgK = (1 + Math.min(ROUNDS.dmgMax - 1, ROUNDS.dmgGrow * (S.round - 1))) * (1 + T * THREAT.dmg) * (o.dmgMul || 1) * F.dmg; e.dmg = def.dmg * e.dmgK;
     const tempo = o.tempo !== undefined ? o.tempo : S.rounds ? S.rounds.tempo() : 0;
-    e.speed0 = (def.walkSpeed || ROUNDS.speeds[tempo] * def.speed) * (1 + T * THREAT.speed) * (1 + (rng() * 2 - 1) * (isBoss ? 0 : ROUNDS.speedJitter)); e.speed0 = Math.min(e.speed0, def.family === 'zombie' ? 6.0 : 7); e.tempo = tempo;
+    e.speed0 = (def.walkSpeed || ROUNDS.speeds[tempo] * def.speed) * (1 + T * THREAT.speed) * F.speed * (1 + (rng() * 2 - 1) * (isBoss ? 0 : ROUNDS.speedJitter)); e.speed0 = Math.min(e.speed0, def.family === 'zombie' ? 6.0 : 7); e.tempo = tempo;
     e.r = def.r; e.cr = Math.min(def.r, 0.5); e.h = def.h; e.mass = def.mass; e.crawler = !!def.crawler || !!o.crawler; if (o.crawler) { e.h = 0.7; e.speed0 = Math.min(e.speed0, 1.8); }
     e.vx = e.vz = e.kx = e.kz = 0; e.slow = 1; e.slowT = 0; e.speedK = o.speedMul || 1; e.stunT = 0; e.stunKind = ''; e.invulnT = 0; e.burnT = 0; e.burnDps = 0; e.burnW = null; e.burnFx = null; e.radT = 0; e.radDps = 0; e.radW = null; e.freezeN = 0; e.frozenT = 0; e.chillT = 0; e.elemAt = 0; e.rageT = 0; e.buffT = 0; e.buffK = 1; e.twitch = 1; e.dotT = rng() * 0.3; e.openT = 0; e.air = false;
     e.limbs.head = e.limbs.armL = e.limbs.armR = e.limbs.legL = e.limbs.legR = 0; e.gone = 0; e.armMul = 1; e.helmet = e.vest = false; e.noHead = false; e.fireproof = false; e.ignite = null; e.selfFire = false; e.blind = null; e.keep = 0; e.disabled = null; e.solid = isBoss || e.mass >= 4;
@@ -278,7 +278,7 @@ export function createEnemies(S) {
     e.alive = false; e.hp = 0; cancelAct(e); const head = !!o.head, melee = o.src === 'melee', fam = e.def.family;
     if (head && !e.noHead) sever(e, 'head', o);
     if (o.byPlayer && !e.clone) {
-      S.kills++; if (head) S.heads++; const P = C.points; let pts = melee ? P.melee : head ? P.head : P.kill; if (o.src === 'nuke' || o.src === 'trap') pts = P.trap; pts = Math.round(pts * (e.def.points || 1)); if (e.boss) pts = P.boss;
+      S.kills++; S.player.leech(e, o); if (head) S.heads++; const P = C.points; let pts = melee ? P.melee : head ? P.head : P.kill; if (o.src === 'nuke' || o.src === 'trap') pts = P.trap; pts = Math.round(pts * (e.def.points || 1)); if (e.boss) pts = P.boss;
       S.addPoints(pts, 'kill'); S.money += e.boss ? C.money.boss : (C.money[e.def.money] || C.money.kill) * (1 + S.round * 0.03);
       evKill.enemy = e; evKill.limb = head ? 'head' : null; evKill.points = pts; evKill.head = head; evKill.melee = melee; evKill.weapon = o.w ? o.w.id : null; evKill.pos.set(e.pos.x, e.h * 0.8, e.pos.z); S.emit('kill', evKill); if (!e.boss) S.hitstop(C.feel.hitstopKill);
     }

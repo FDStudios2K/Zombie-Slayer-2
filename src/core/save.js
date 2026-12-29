@@ -1,12 +1,12 @@
 // Versionierter Spielstand. Reine Logik, läuft auch in node (Fallback-Speicher).
 import { defaultCfg, sanitizeCfg } from '../../data/characters.js';
-import { START_STASH, START_LOADOUT, START_EURO, START_PARTS } from '../../data/shop.js';
-import { SKILLS, EMERGENCY, known, defOf } from '../ui/catalog.js';
-import { autoPlace } from '../ui/grid.js';
+import { START_OWNED, START_LOADOUT, START_EURO, START_PARTS, sellPrice, scrapParts } from '../../data/shop.js';
+import { DIFFICULTY } from '../../data/config.js';
+import { SKILLS, SLOTS, known, defOf, instOf, fits } from '../ui/catalog.js';
 
 const KEY = 'zs2.save', KEY_BAK = 'zs2.save.bak';
-export const SAVE_VERSION = 1;
-export const SLOTS = ['primary', 'secondary', 'melee', 'vest', 'helmet', 'backpack', 'belt1', 'belt2', 'talisman'];
+export const SAVE_VERSION = 2;
+export { SLOTS };
 
 // localStorage kann im Sandbox-iframe werfen -> Arbeitsspeicher
 const mem = new Map();
@@ -17,33 +17,29 @@ export const storage = {
   del(k) { mem.delete(k); try { localStorage.removeItem(k); } catch { /* */ } },
 };
 
-let seq = 0;
-export const newUid = () => Date.now().toString(36) + (seq++ % 1296).toString(36).padStart(2, '0') + Math.floor(Math.random() * 1296).toString(36).padStart(2, '0');
-export const makeInst = (id, extra) => ({ uid: newUid(), id, ...extra });
-const clone = o => JSON.parse(JSON.stringify(o));
-
 export function freshSave() {
   const d = {
     v: SAVE_VERSION, euro: START_EURO, parts: START_PARTS, nextRound: 1,
     character: defaultCfg('p_soldat'), outfits: [null, null, null, null, null, null], unlocked: {},
-    stash: { cols: 10, rows: 16, items: [] }, inbox: [],
-    loadout: Object.fromEntries(SLOTS.map(s => [s, null])),
+    owned: Object.fromEntries(START_OWNED.map(id => [id, instOf(id)])), loadout: { ...START_LOADOUT }, fresh: [], diff: 'normal', streak: 0,
     skills: Object.fromEntries(Object.keys(SKILLS).map(s => [s, 0])),
     stats: { runs: 0, extractions: 0, deaths: 0, kills: 0, headshots: 0, bestRound: 0, bosses: 0, euroTotal: 0, playTime: 0, history: [] },
-    shopSeed: 1, bought: {}, created: Date.now(),
+    shopSeed: 1, created: Date.now(),
   };
-  for (const s in START_LOADOUT) d.loadout[s] = makeInst(START_LOADOUT[s].id, START_LOADOUT[s]);
-  for (const it of START_STASH) stow(d, makeInst(it.id, it));
   return d;
 }
-function stow(d, inst) {
-  delete inst.x; delete inst.y; delete inst.r;
-  if (!autoPlace(d.stash, inst)) d.inbox.push(inst);
-}
-
 // Migrationen: Index n hebt Version n auf n+1.
 const MIGRATIONS = {
-  // 1: d => { ...; }
+  // Rasterlager -> dauerhafter Besitz: Ausrüstung bleibt (beste Ausbaustufen), Beute und Doppeltes wird zu Euro und Teilen
+  1: d => {
+    d.owned = {}; const all = [...Object.values(d.loadout || {}), ...(d.stash?.items || []), ...(d.inbox || [])].filter(i => i && known(i.id));
+    for (const i of all) {
+      const f = defOf(i.id); if (f.kind === 'loot' || f.kind === 'quest') { d.euro += sellPrice(f, i); d.parts += scrapParts(f, i); continue; }
+      const o = d.owned[i.id]; if (!o) { d.owned[i.id] = { ...instOf(i.id), up: { ...i.up } }; continue; } if (f.kind !== 'use') d.euro += sellPrice(f); for (const u in i.up) o.up[u] = Math.max(o.up[u] || 0, i.up[u]);
+    }
+    for (const s in d.loadout || {}) d.loadout[s] = d.loadout[s]?.id || null; if (d.loadout) d.loadout.melee ||= 'messer';
+    delete d.stash; delete d.inbox; delete d.bought;
+  },
 };
 function migrate(d) {
   if (!d || typeof d !== 'object' || !(d.v >= 1)) throw new Error('Unbekanntes Format');
@@ -57,10 +53,11 @@ function migrate(d) {
   d.euro = Math.max(0, Math.floor(d.euro)); d.nextRound = Math.max(1, Math.floor(d.nextRound));
   d.character = sanitizeCfg(d.character);
   d.outfits = Array.from({ length: 6 }, (_, i) => d.outfits[i] ? sanitizeCfg(d.outfits[i]) : null);
-  if (!Array.isArray(d.stash.items)) d.stash = f.stash;
-  d.stash.items = d.stash.items.filter(i => i && known(i.id) && i.uid);
-  for (const k of SLOTS) if (d.loadout[k] && !known(d.loadout[k].id)) d.loadout[k] = null;
-  if (!Array.isArray(d.inbox)) d.inbox = [];
+  for (const id in d.owned) if (!known(id) || typeof d.owned[id] !== 'object') delete d.owned[id]; else d.owned[id] = { ...instOf(id), up: { ...d.owned[id].up } };
+  for (const id of START_OWNED) d.owned[id] ||= instOf(id);
+  for (const k of SLOTS) if (d.loadout[k] && (!d.owned[d.loadout[k]] || !fits(k, defOf(d.loadout[k])))) d.loadout[k] = null;
+  if (!d.loadout.primary && !d.loadout.secondary) d.loadout.secondary = 'p8';
+  if (!DIFFICULTY[d.diff]) d.diff = 'normal'; if (!Array.isArray(d.fresh)) d.fresh = []; d.streak = Math.max(0, d.streak | 0);
   return d;
 }
 function checksum(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); }
@@ -97,47 +94,28 @@ export function createSave(events) {
         return { ok: true };
       } catch (e) { return { ok: false, error: e.message }; }
     },
-    stow(inst) { stow(data, inst); },
-    // Notausrüstung: nie ohne Waffe in den Einsatz
-    emergencyKit() {
-      const L = data.loadout;
-      if (L.primary || L.secondary) return false;
-      L.primary = makeInst(EMERGENCY.primary.id, { emergency: true });
-      L.backpack ||= makeInst(EMERGENCY.backpack.id);
-      L.belt1 ||= makeInst(EMERGENCY.belt[0].id, { n: EMERGENCY.belt[0].n });
-      api.commit(); return true;
-    },
+    // Einsatz abrechnen. Extrahiert: Geld, Beutewert und Funde bleiben. Gefallen: Beute weg, ein Rest Geld bleibt, eigene Ausrüstung immer.
     applyResult(s) {
       const st = data.stats, won = s.result === 'extracted';
       const sr = s.startRound || data.nextRound;
-      const gain = won ? Math.round(s.euro || 0) : Math.round((s.euro || 0) * .15);
+      const gain = Math.max(0, Math.round(s.kept ?? (won ? s.euro || 0 : (s.euro || 0) * .15)));
       st.runs++; st.kills += s.kills || 0; st.headshots += s.headshots || 0; st.bosses += s.bosses || 0; st.playTime += Math.round(s.time || 0);
       st.bestRound = Math.max(st.bestRound, s.round || 0); st.euroTotal += gain;
       data.euro += gain; data.shopSeed++;
-      let items = [];
+      let items = [], finds = [], parts = 0;
       if (won) {
-        st.extractions++;
+        st.extractions++; data.streak++;
         data.nextRound = Math.max(1, (s.round || sr) + 1);
-        // Waffen aus dem Einsatz zurück auf die Plätze, Rest ins Lager
-        if (s.weapons) {
-          data.loadout.primary = data.loadout.secondary = null;
-          const free = ['primary', 'secondary'];
-          data.loadout.melee = null;
-          for (const w of s.weapons) { const i = clone(w); i.uid ||= newUid();
-            if (defOf(i.id).cls === 'nahkampf') { if (data.loadout.melee) stow(data, i); else data.loadout.melee = i; continue; } if (i.emergency) { delete i.emergency; if (s.weapons.length > 1) continue; } const k = free.shift(); if (k) data.loadout[k] = i; else stow(data, i); }
-        }
-        if (s.belt) { data.loadout.belt1 = s.belt[0] ? { uid: newUid(), ...s.belt[0] } : null; data.loadout.belt2 = s.belt[1] ? { uid: newUid(), ...s.belt[1] } : null; }
-        items = (s.bag || []).map(b => ({ uid: newUid(), ...clone(b) }));
-        for (const i of items) stow(data, i);
+        items = (s.bag || []).filter(b => known(b.id)); for (const b of items) parts += scrapParts(defOf(b.id), b); data.parts += parts;
+        finds = (s.finds || []).filter(id => known(id) && !data.owned[id]); for (const id of finds) data.owned[id] = instOf(id); data.fresh = [...finds];
       } else {
-        st.deaths++;
+        st.deaths++; data.streak = 0;
         data.nextRound = Math.max(1, sr - 3);
-        for (const k of SLOTS) data.loadout[k] = null;
       }
       st.history.unshift({ t: Date.now(), result: s.result, round: s.round || 0, kills: s.kills || 0, euro: gain, time: Math.round(s.time || 0) });
       st.history.length = Math.min(st.history.length, 10);
-      api.emergencyKit(); api.commit();
-      return { gain, items, nextRound: data.nextRound };
+      api.commit();
+      return { gain, items, finds, parts, streak: data.streak, nextRound: data.nextRound };
     },
   };
   if (isNew) api.commit();

@@ -7,8 +7,9 @@ export const CONFIG = {
   player: {
     radius: 0.34,
     hp: 120,              // Grundleben (Perk "Bleimantel" hebt auf 250)
-    regenDelay: 3.0,      // so lange kein Treffer, dann heilt man
-    regenRate: 34,        // Leben je Sekunde
+    regenDelay: 2.2,      // so lange kein Treffer, dann heilt man
+    regenRate: 44,        // Leben je Sekunde
+    leech: { kill: 4, head: 6, melee: 14, mutant: 14, boss: 60 },   // Leben je Abschuss, unabhängig von der Regeneration
     walk: 4.1,            // Gehtempo
     sprint: 6.3,          // Sprinttempo
     aimSlow: 0.86,        // Tempo-Faktor beim Zielen
@@ -77,13 +78,15 @@ export const CONFIG = {
   // ---- Drops ----
   drops: {
     powerup: 0.03, powerupMaxRound: 4,
-    ammo: 0.085, ammoFrac: 0.28,                    // kleine Munitionskiste
+    ammo: 0.12, ammoFrac: 0.35,                     // kleine Munitionskiste: Grundchance je Gegner, Anteil der vollen Reserve
+    ammoPity: 9,                                    // so viele Gegner ohne Munition, dann kommt sicher welche (nur wenn die Reserve knapp ist)
+    ammoFind: [2, 4], ammoFindLife: 150,            // Kisten, die zu jeder Runde in offenen Räumen liegen (Anfang, Höchstzahl)
     loot: 0.045, lootMutant: 0.35,
     life: 30, ammoLife: 40, lootLife: 75,
     magnet: 1.5,                                    // Aufsammelradius
   },
   // ---- Euro (bleibt nach erfolgreicher Extraktion) ----
-  money: { kill: 3, special: 9, mutant: 28, boss: 600, round: 40, roundGrow: 8, extract: 250, quest: 1200, deathKeep: 0.15 },
+  money: { kill: 3, special: 9, mutant: 28, boss: 600, round: 40, roundGrow: 8, extract: 250, quest: 1200, deathKeep: 0.15, streak: 0.1, streakMax: 5 },
   // ---- Nächster Einsatz ----
   next: { deathBack: 3 },
   // ---- Stationen ----
@@ -109,12 +112,18 @@ export const SKILLS = {
   leben:       { name: 'Zähigkeit',    max: 5, hp: 8 },          // + Leben je Stufe
   ausdauer:    { name: 'Ausdauer',     max: 5, stamina: 0.10 },  // + Anteil je Stufe
   nachladen:   { name: 'Handgriffe',   max: 5, reload: 0.05 },   // schneller je Stufe
-  tragkraft:   { name: 'Tragkraft',    max: 5, slots: 2 },       // + Rucksackplätze
+  tragkraft:   { name: 'Tragkraft',    max: 5, ammo: 0.05 },     // + Anteil Reservemunition
   startpunkte: { name: 'Vorkasse',     max: 5, points: 150 },
   glueck:      { name: 'Glück',        max: 5, luck: 0.08 },     // bessere Beute
 };
 
+// ===== Schwierigkeitsgrad (Auswahl im Menü). Faktoren auf die normalen Werte =====
+export const DIFFICULTY = {
+  leicht: { name: 'Einfach', text: 'Gegner halten weniger aus, treffen schwächer und sind langsamer. Einmal stehst du von selbst wieder auf. Dafür gibt es 20 % weniger Euro.', hp: 0.65, boss: 0.65, dmg: 0.55, speed: 0.9, spawn: 1.2, ammo: 1.35, leech: 1.5, euro: 0.8, revives: 1 },
+  normal: { name: 'Normal',  text: 'Gegner und Bosse wie bisher.', hp: 1, boss: 1, dmg: 1, speed: 1, spawn: 1, ammo: 1, leech: 1, euro: 1, revives: 0 },
+};
+
 // ===== Schwierigkeit durch mitgebrachte Ausrüstung =====
 // threat = 1 + perScore * Ausrüstungswert (Summe der "score"-Werte + Stufen)
-export const VERSION = '1.6.8';     // wird im Menü und in der Sandbox angezeigt, bei jeder Ausgabe erhöhen
+export const VERSION = '1.7';     // wird im Menü und in der Sandbox angezeigt, bei jeder Ausgabe erhöhen
 export const THREAT = { perScore: 0.035, hp: 0.75, dmg: 0.28, speed: 0.12, special: 0.9, max: 3.2 };

@@ -2,9 +2,8 @@
 const I = {
   // --- Navigation ---
   einsatz: '<path class="f" d="M3 20 12 4l9 16-9-4z"/><path d="M3 20 12 4l9 16-9-4zM12 4v12"/>',
-  lager: '<path class="f" d="M3 9h18v11H3z"/><path d="M3 9h18v11H3zM3 9l2-5h14l2 5M9 9v4h6V9M7 17h3"/>',
+  ausruestung: '<path class="f" d="M3 9h18v11H3z"/><path d="M3 9h18v11H3zM3 9l2-5h14l2 5M9 9v4h6V9M7 17h3"/>',
   werkbank: '<path class="f" d="M14 6a4 4 0 0 1 5-2l-2.6 2.6 1 2 2.200.8L22 6.500a4.500 4.500 0 0 1-6 5.500l-8 8a2 2 0 0 1-3-3l8-8a4.500 4.500 0 0 1 1-3z"/><path d="M14 6a4.500 4.500 0 0 1 5-2l-2.600 2.600 1 2 2 .8L22 6.800a4.500 4.500 0 0 1-6 5.200l-8 8a2 2 0 0 1-3-3l8-8a4.500 4.500 0 0 1 1-3z"/>',
-  haendler: '<path class="f" d="M4 10h16v10H4z"/><path d="M4 10v10h16V10M2 10l3-6h14l3 6zM8 10v2a2 2 0 0 1-4 0M12 10v2a2 2 0 0 1-4 0M16 10v2a2 2 0 0 1-4 0M20 10v2a2 2 0 0 1-4 0M9 20v-4h6v4"/>',
   figur: '<path class="f" d="M5 21v-3c0-4 3-6 7-6s7 2 7 6v3z"/><circle cx="12" cy="7" r="4"/><path d="M5 21v-3c0-4 3-6 7-6s7 2 7 6v3"/>',
   statistik: '<path class="f" d="M4 12h4v8H4zM10 6h4v14h-4zM16 9h4v11h-4z"/><path d="M4 12h4v8H4zM10 6h4v14h-4zM16 9h4v11h-4z"/>',
   einstellungen: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',

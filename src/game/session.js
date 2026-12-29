@@ -1,5 +1,5 @@
 // Session: ein Einsatz von Start bis Extraktion oder Tod. Verbindet alle Teilsysteme.
-import { CONFIG, SKILLS, THREAT } from '../../data/config.js';
+import { CONFIG, SKILLS, THREAT, DIFFICULTY } from '../../data/config.js';
 import { EMERGENCY, ITEMS } from '../../data/items.js';
 import { createRng, clamp, Vector3 } from './util.js';
 import { createPlayer } from './player.js';
@@ -53,6 +53,8 @@ export function createSession(G, opts = {}) {
     points: 0, pointsTotal: 0, kills: 0, heads: 0, bossKills: 0, money: 0, left: 0,
     power: false, zone: null, boss: null, bosses: [], activePowerups: [], prompt: null, bag: [], noise: { x: 0, z: 0, t: -99, r: 0 },
     enemies: [], skills: opts.skills || (G.save && G.save.data && G.save.data.skills) || {},
+    diffId: DIFFICULTY[opts.difficulty] ? opts.difficulty : 'normal', diff: DIFFICULTY[opts.difficulty] || DIFFICULTY.normal,
+    owned: new Set(opts.owned || []), finds: new Set(), streak: opts.streak | 0,
     loadout: normLoadout(opts.loadout), killer: null, result: null,
     god: false, freeze: false, speedMul: 1, maxAlive: 24,
   };
@@ -156,16 +158,15 @@ export function createSession(G, opts = {}) {
     if (S.ended) return S.result;
     const doneRound = Math.max(1, S.state === 'pause' && S.round > S.startRound ? S.round - 1 : S.round);
     S.ended = true; S.afterglow = result === 'dead'; S.state = 'ended';
-    const p = S.player, gross = Math.round(S.money);
-    if (S.stations.papWeapon) { p.weapons.push(S.stations.papWeapon); S.stations.papWeapon = null; }
-    const weapons = p.weapons.filter(w => !w.def.temp).map(w => w.toInst());
-    if (p.meleeWeapon && p.meleeWeapon.id !== CONFIG.player.melee) weapons.push(p.meleeWeapon.toInst());
+    if (S.stations.papWeapon) { S.player.weapons.push(S.stations.papWeapon); S.stations.papWeapon = null; }
+    const p = S.player, gross = Math.round(S.money * S.diff.euro), won = result === 'extracted', loot = S.loot.value();
+    if (won) for (const w of p.weapons) if (!w.def.temp && !S.owned.has(w.id)) S.finds.add(w.id); if (won && p.meleeWeapon && p.meleeWeapon.id !== CONFIG.player.melee && !S.owned.has(p.meleeWeapon.id)) S.finds.add(p.meleeWeapon.id);
+    const bonus = won ? Math.round(Math.min(S.streak, CONFIG.money.streakMax) * CONFIG.money.streak * 100) / 100 : 0;
     const summary = {
-      result, round: doneRound, startRound: S.startRound, kills: S.kills, headshots: S.heads, heads: S.heads, bosses: S.bossKills,
-      time: Math.round(S.time), points: S.pointsTotal, euro: gross, kept: result === 'extracted' ? gross : Math.round(gross * CONFIG.money.deathKeep),
-      bag: result === 'extracted' ? S.bag.map(i => ({ ...i })) : [], lost: result === 'dead' ? [...weapons, ...['vest', 'helmet', 'backpack', 'talisman'].map(k => S.loadout[k]).filter(Boolean).map(i => ({ ...i })), ...S.bag.map(i => ({ ...i }))] : [],
-      weapons: result === 'extracted' ? weapons : [], belt: result === 'extracted' ? p.beltInst() : [], quest: S.quest.done, killer: S.killer, threat: S.threat,
-      nextRound: result === 'extracted' ? doneRound + 1 : Math.max(1, S.startRound - CONFIG.next.deathBack),
+      result, round: doneRound, startRound: S.startRound, difficulty: S.diffId, kills: S.kills, headshots: S.heads, heads: S.heads, bosses: S.bossKills,
+      time: Math.round(S.time), points: S.pointsTotal, euro: gross, loot, bonus, streak: S.streak, kept: won ? Math.round((gross + loot) * (1 + bonus)) : Math.round(gross * CONFIG.money.deathKeep),
+      bag: S.bag.map(i => ({ ...i })), finds: [...S.finds], quest: S.quest.done, killer: S.killer, threat: S.threat,
+      nextRound: won ? doneRound + 1 : Math.max(1, S.startRound - CONFIG.next.deathBack),
     };
     S.result = summary;
     S.emit('sessionEnd', { result, summary });
@@ -198,11 +199,11 @@ export function createSession(G, opts = {}) {
   return S;
 }
 
-// Sandbox: Gegenstand gleich benutzbar machen (anlegen, in den Gürtel, sonst in den Rucksack)
+// Sandbox: Gegenstand gleich benutzbar machen (anlegen, in den Gürtel, sonst zur Beute)
 function sandboxEquip(S, id) {
   const p = S.player, d = ITEMS[id]; if (!d) return false;
   if (p.wear(id)) return 'angelegt';
-  if (d.kind !== 'use') return S.loot.add(id, 1) ? 'im Rucksack' : 'Rucksack ist voll';
+  if (d.kind !== 'use') { S.loot.add(id, 1); return 'bei der Beute'; }
   let i = p.belt.findIndex(b => b && (d.grenade ? b.linked : b.id === id)); if (i < 0) i = p.belt.findIndex(b => !b); if (i < 0) i = p.belt[0].linked ? 1 : 0;
   p.belt[i] = { id, n: d.stack || 1 }; if (d.grenade) { p.grenadeId = d.grenade; p.grenades = d.stack || 1; p.belt[i].linked = true; }
   return 'im Gürtel';

@@ -1,7 +1,7 @@
 // ===== Gegenstände: Ausrüstung, Verbrauchsgüter, Beute =====
-// kind: 'vest' | 'helmet' | 'backpack' | 'talisman' | 'use' (Gürtel) | 'loot' (nur verkaufen) | 'quest'
-// size: Plätze im Rucksack.  value: Verkaufswert €.  score: Ausrüstungswert (macht Gegner härter).
-// weight: Häufigkeit als Beute (0 = nur Händler).  from: ab Runde.
+// kind: 'vest' | 'helmet' | 'backpack' | 'talisman' | 'use' (Gürtel) | 'loot' (wird beim Extrahieren zu Euro) | 'quest'
+// value: Verkaufswert €.  score: Ausrüstungswert (macht Gegner härter).
+// weight: Häufigkeit als Beute (0 = nur zu kaufen).  from: ab Runde.
 export const RARITY = {
   common:     { name: 'gewöhnlich',   color: '#a9a9a2', mul: 1.0,  weight: 100 },
   uncommon:   { name: 'ungewöhnlich', color: '#6fae6a', mul: 1.0,  weight: 45 },
@@ -21,11 +21,11 @@ export const ITEMS = {
   helm2:  { name: 'Gasmaske',            kind: 'helmet', rarity: 'uncommon', armor: 10, value: 190, score: 1, size: 1, weight: 4, hazard: 0.6 },
   helm3:  { name: 'Gefechtshelm',        kind: 'helmet', rarity: 'rare',     armor: 40, value: 560, score: 2.5, size: 1, weight: 2 },
   helm4:  { name: 'Vollschutzhelm',      kind: 'helmet', rarity: 'epic',     armor: 55, value: 1300, score: 4, size: 1, weight: 1, hazard: 0.6 },
-  // ---------- Rucksäcke (slots) ----------
-  ruck1:  { name: 'Umhängetasche',       kind: 'backpack', rarity: 'common',   slots: 8,  value: 50,  score: 0, size: 2, weight: 5 },
-  ruck2:  { name: 'Wanderrucksack',      kind: 'backpack', rarity: 'uncommon', slots: 14, value: 210, score: 0.5, size: 3, weight: 3 },
-  ruck3:  { name: 'Einsatzrucksack',     kind: 'backpack', rarity: 'rare',     slots: 20, value: 640, score: 1, size: 3, weight: 1.5 },
-  ruck4:  { name: 'Lastentrage',         kind: 'backpack', rarity: 'epic',     slots: 28, value: 1500, score: 1.5, size: 4, weight: 0.8, move: 0.97 },
+  // ---------- Rucksäcke (ammo = Anteil zusätzliche Reservemunition) ----------
+  ruck1:  { name: 'Umhängetasche',       kind: 'backpack', rarity: 'common',   ammo: 0.05, value: 50,  score: 0, size: 2, weight: 5 },
+  ruck2:  { name: 'Wanderrucksack',      kind: 'backpack', rarity: 'uncommon', ammo: 0.15, value: 210, score: 0.5, size: 3, weight: 3 },
+  ruck3:  { name: 'Einsatzrucksack',     kind: 'backpack', rarity: 'rare',     ammo: 0.30, value: 640, score: 1, size: 3, weight: 1.5 },
+  ruck4:  { name: 'Lastentrage',         kind: 'backpack', rarity: 'epic',     ammo: 0.50, value: 1500, score: 1.5, size: 4, weight: 0.8, move: 0.97 },
   // ---------- Talismane (fx: kleine Dauerwirkung) ----------
   tal_zahn:     { name: 'Mutantenzahn',      kind: 'talisman', rarity: 'uncommon',   value: 240,  score: 1, size: 1, weight: 3, desc: 'Nahkampf +40 %.', fx: { melee: 1.4 } },
   tal_dosimeter:{ name: 'Altes Dosimeter',   kind: 'talisman', rarity: 'uncommon',   value: 220,  score: 1, size: 1, weight: 3, desc: 'Strahlung -35 %.', fx: { hazard: 0.65 } },
